@@ -39,7 +39,7 @@ export default function FlashSales() {
 
       <div className="flex items-end justify-between mb-8">
         <div className="flex items-center gap-8">
-          <h2 className="text-4xl font-bold">Flash Sales</h2>
+          <h2 className="text-4xl font-bold">Flash Sales นะจ๊ะจะบอกให้</h2>
           
         </div>
 
