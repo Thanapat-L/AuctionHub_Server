@@ -4,7 +4,7 @@ import { FiSearch, FiHeart, FiShoppingCart, FiUser } from 'react-icons/fi';
 export default function Header() {
   return (
     <>
-      <h1>Best Selling</h1>
+      <h1>Winner History</h1>
     </>
   );
 }
