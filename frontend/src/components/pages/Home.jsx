@@ -1,11 +1,11 @@
 // src/pages/Home.jsx
 import Header from '../common/Header'
 import Hero from '../home/Hero';
-import FlashSales from '../home/FlashSales';
 import Categories from '../home/Categories';
-import BestSelling from '../home/BestSelling';
-import NewArrival from '../home/NewArrival';
 import Footer from '../common/Footer';
+import ExploreProduct from '../home/ExploreProduct';
+import ComingUp from '../home/ComingUp'
+import WinnerHistory from '../home/WinnerHistory'
 
 export default function Home() {
   return (
@@ -13,10 +13,10 @@ export default function Home() {
       <Header />
       <main>
         <Hero />
-        <FlashSales />
         <Categories />
-        <BestSelling />
-        <NewArrival />
+        <ComingUp />
+        <ExploreProduct />
+        <WinnerHistory />
       </main>
       <Footer />
     </div>
