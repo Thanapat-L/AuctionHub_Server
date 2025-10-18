@@ -1,15 +1,12 @@
 // src/components/common/Header.jsx
 import { FiSearch, FiHeart, FiShoppingCart, FiUser } from 'react-icons/fi';
+import TopBanner from './TopBanner';
 
 export default function Header() {
   return (
     <>
       {/* Top Banner */}
-      <div className="bg-black text-white text-center py-3 text-sm">
-        Summer Sale For All Swim Suits And Free Express Delivery - OFF 50%!{' '}
-        <button className="underline font-semibold ml-2">ShopNow</button>
-      </div>
-
+      <TopBanner />
       {/* Main Header */}
       <header className="border-b">
         <div className="container mx-auto px-4 py-4">
