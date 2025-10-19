@@ -124,10 +124,21 @@ export default function WinnerHistory() {
                 </div>
               </div>
 
-              <div className="mt-4">
-                <h3 className="text-lg font-semibold">{w.sku}</h3>
-                <div className="text-sm text-gray-600 mt-1">{w.winnerName}</div>
-                <div className="text-red-500 font-semibold mt-3">${formatPrice(w.finalPrice)}</div>
+              <div className="mt-4 space-y-2">
+                <div>
+                  <div className="text-xs text-gray-500">Product Name:</div>
+                  <h3 className="text-lg font-semibold">{w.sku}</h3>
+                </div>
+
+                <div>
+                  <div className="text-xs text-gray-500">Winner Name:</div>
+                  <div className="text-sm text-gray-600">{w.winnerName}</div>
+                </div>
+
+                <div>
+                  <div className="text-xs text-gray-500">Final Price:</div>
+                  <div className="text-red-500 font-semibold">${formatPrice(w.finalPrice)}</div>
+                </div>
               </div>
             </article>
           );
@@ -171,6 +182,3 @@ const sampleData = [
   { id: 21, sku: 'Testing_Product21', winnerName: 'Buyer21', finalPrice: 540, imageUrl: PLACEHOLDER },
   { id: 22, sku: 'Testing_Product22', winnerName: 'Buyer22', finalPrice: 540, imageUrl: PLACEHOLDER },
 ];
-
-// const sampleData = []
-//  // add more sample items up to 20 if needed
