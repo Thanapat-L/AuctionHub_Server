@@ -1,12 +1,12 @@
 // frontend/src/components/common/Header.jsx
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { FiSearch, FiHeart, FiShoppingCart, FiUser, FiMenu, FiX } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
+import { FiSearch, FiHeart, FiShoppingCart, FiUser, FiMenu, FiX, FiChevronDown } from 'react-icons/fi';
 import TopBanner from './TopBanner';
 
 export default function Header() {
-  const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
 
   return (
     <>
@@ -51,33 +51,43 @@ export default function Header() {
                 <FiSearch className="text-gray-600" />
               </div>
 
-              {/* Icons */}
-              {/* <button 
-                onClick={() => navigate('/wishlist')}
-                className="relative hidden sm:block"
-              >
-                <FiHeart size={24} />
-                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
-                  2
-                </span>
-              </button>
+              {/* Profile Dropdown */}
+              <div className="relative hidden sm:block">
+                <button 
+                  onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+                  className="flex items-center gap-2 hover:opacity-80"
+                >
+                  <FiUser size={24} />
+                  <FiChevronDown size={16} />
+                </button>
 
-              <button 
-                onClick={() => navigate('/cart')}
-                className="relative"
-              >
-                <FiShoppingCart size={24} />
-                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
-                  3
-                </span>
-              </button> */}
-
-              <button 
-                onClick={() => navigate('/profile')}
-                className="hidden sm:block"
-              >
-                <FiUser size={24} />
-              </button>
+                {/* Dropdown Menu */}
+                {isProfileDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white border rounded-lg shadow-lg py-2 z-50">
+                    <Link
+                      to="/profile/buyer"
+                      className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
+                      onClick={() => setIsProfileDropdownOpen(false)}
+                    >
+                      Profile Buyer
+                    </Link>
+                    <Link
+                      to="/profile/seller"
+                      className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
+                      onClick={() => setIsProfileDropdownOpen(false)}
+                    >
+                      Profile Seller
+                    </Link>
+                    <Link
+                      to="/profile/admin"
+                      className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
+                      onClick={() => setIsProfileDropdownOpen(false)}
+                    >
+                      Profile Admin
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -125,23 +135,34 @@ export default function Header() {
                   Sign Up
                 </Link>
 
-                {/* Mobile Only Links */}
-                <Link 
-                  to="/wishlist" 
-                  className="hover:underline py-2 border-b flex items-center gap-2 sm:hidden"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <FiHeart size={20} />
-                  <span>Wishlist (2)</span>
-                </Link>
-                <Link 
-                  to="/profile" 
-                  className="hover:underline py-2 flex items-center gap-2 sm:hidden"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <FiUser size={20} />
-                  <span>Profile</span>
-                </Link>
+                {/* Mobile Profile Links */}
+                <div className="sm:hidden">
+                  <p className="font-semibold py-2 text-gray-600">Profile</p>
+                  <Link 
+                    to="/profile/buyer" 
+                    className="hover:underline py-2 pl-4 flex items-center gap-2 border-b"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    <FiUser size={20} />
+                    <span>Profile Buyer</span>
+                  </Link>
+                  <Link 
+                    to="/profile/seller" 
+                    className="hover:underline py-2 pl-4 flex items-center gap-2 border-b"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    <FiUser size={20} />
+                    <span>Profile Seller</span>
+                  </Link>
+                  <Link 
+                    to="/profile/admin" 
+                    className="hover:underline py-2 pl-4 flex items-center gap-2"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    <FiUser size={20} />
+                    <span>Profile Admin</span>
+                  </Link>
+                </div>
               </nav>
             </div>
           )}
