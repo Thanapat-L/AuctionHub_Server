@@ -6,6 +6,9 @@ import Home from './components/pages/Home';
 import Contact from './components/pages/Contact';
 import About from './components/pages/About';
 import SignUp from './components/pages/SignUp';
+import ProfileBuyer from './components/pages/ProfileBuyer';
+import ProfileSeller from './components/pages/ProfileSeller';
+import ProfileAdmin from './components/pages/ProfileAdmin';
 
 function App() {
   return (
@@ -16,6 +19,9 @@ function App() {
           <Route path="/contact" element={<Contact />} />
           <Route path="/about" element={<About />} />
           <Route path="/signup" element={<SignUp />} />
+          <Route path="/profile/buyer" element={<ProfileBuyer />} />
+          <Route path="/profile/seller" element={<ProfileSeller />} />
+          <Route path="/profile/admin" element={<ProfileAdmin />} />
         </Routes>
       </main>
     </div>
