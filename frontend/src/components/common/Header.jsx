@@ -52,7 +52,7 @@ export default function Header() {
               </div>
 
               {/* Icons */}
-              <button 
+              {/* <button 
                 onClick={() => navigate('/wishlist')}
                 className="relative hidden sm:block"
               >
@@ -70,7 +70,7 @@ export default function Header() {
                 <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
                   3
                 </span>
-              </button>
+              </button> */}
 
               <button 
                 onClick={() => navigate('/profile')}
