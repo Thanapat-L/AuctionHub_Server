@@ -161,24 +161,6 @@ export default function ComingUp() {
           <h2 className="section-title">Upcoming products</h2>
         </div>
         
-        <div className="countdown-display">
-          <div className="time-labels">
-            <span>Days</span>
-            <span>Hours</span>
-            <span>Minutes</span>
-            <span>Seconds</span>
-          </div>
-          <div className="time-values">
-            <span className="time-unit">{nextRefreshTime.days}</span>
-            <span className="separator">:</span>
-            <span className="time-unit">{nextRefreshTime.hours}</span>
-            <span className="separator">:</span>
-            <span className="time-unit">{nextRefreshTime.minutes}</span>
-            <span className="separator">:</span>
-            <span className="time-unit">{nextRefreshTime.seconds}</span>
-          </div>
-        </div>
-
         <div className="navigation-arrows">
           <button 
             className={`nav-button ${currentSlide === 0 ? 'disabled' : ''}`}
@@ -194,6 +176,22 @@ export default function ComingUp() {
           >
             &gt;
           </button>
+        </div>
+      </div>
+
+      {/* Centered Countdown */}
+      <div className="countdown-display">
+        <div className="time-labels">
+          <span>Hours</span>
+          <span>Minutes</span>
+          <span>Seconds</span>
+        </div>
+        <div className="time-values">
+          <span className="time-unit">{nextRefreshTime.hours}</span>
+          <span className="separator">:</span>
+          <span className="time-unit">{nextRefreshTime.minutes}</span>
+          <span className="separator">:</span>
+          <span className="time-unit">{nextRefreshTime.seconds}</span>
         </div>
       </div>
 
@@ -362,7 +360,9 @@ export default function ComingUp() {
         }
 
         .countdown-display {
-          text-align: center;
+          text-align: right;
+          margin: 2rem 0;
+          max-width: none;
         }
 
         .time-labels {
