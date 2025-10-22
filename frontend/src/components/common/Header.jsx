@@ -55,7 +55,7 @@ export default function Header() {
               <div className="relative hidden sm:block">
                 <button 
                   onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-                  className="flex items-center gap-2 hover:opacity-80"
+                  className="flex items-center gap-2 hover:opacity-80 cursor-pointer transition-opacity"
                 >
                   <FiUser size={24} />
                   <FiChevronDown size={16} />
