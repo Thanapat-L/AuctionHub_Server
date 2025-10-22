@@ -13,7 +13,7 @@ import ProfileAdmin from './components/pages/ProfileAdmin';
 function App() {
   return (
     <div className="flex flex-col min-h-screen">
-      <Header /> {/* Always visible */}
+      <Header /> 
       <main className="flex-grow">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -26,7 +26,7 @@ function App() {
           <Route path="/profile/admin" element={<ProfileAdmin />} />
         </Routes>
       </main>
-      <Footer /> {/* Always visible */}
+      <Footer /> 
     </div>
   );
 }
