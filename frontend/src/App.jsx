@@ -6,6 +6,8 @@ import Contact from './components/pages/Contact';
 import About from './components/pages/About';
 import SignUp from './components/pages/SignUp';
 import Login from './components/pages/Login';
+import ForgetPassword from './components/pages/ForgetPassword';
+import ResetPassword from './components/pages/ResetPassword';
 import ProfileBuyer from './components/pages/ProfileBuyer';
 import ProfileSeller from './components/ProfileSeller/ProfileSeller';
 import ProfileAdmin from './components/pages/ProfileAdmin';
@@ -21,6 +23,8 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/signup" element={<SignUp />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/forgetpassword" element={<ForgetPassword />} />
+          <Route path="/resetpassword" element={<ResetPassword />} />
           <Route path="/profile/buyer" element={<ProfileBuyer />} />
           <Route path="/profile/seller" element={<ProfileSeller />} />
           <Route path="/profile/admin" element={<ProfileAdmin />} />
