@@ -81,8 +81,11 @@ export default function Login() {
         >
           Create Account
         </span>
-        <span className="text-gray-500 cursor-pointer hover:text-red-500">
-          Forgot Password?
+        <span
+          onClick={() => navigate("/forgetpassword")}
+          className="text-red-500 cursor-pointer"
+        >
+          Forget Password?
         </span>
       </div>
     </div>

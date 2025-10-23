@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import Headers from '../common/Header';
-import Footer from '../common/Footer';
 import MyProfile from './MyProfile';
 import AddressBook from './AddressBook';
 import MyCredential from './MyCredential';
@@ -29,13 +27,12 @@ export default function ProfileSeller() {
 
     return (
         <>
-            <Headers />
-            
+
             {/* Banner Section */}
             <div className="bg-blue-900 text-white py-3 px-4">
                 <div className="container mx-auto">
                     <p className="text-sm">
-                        Summer Sale For All Swim Suits And Free Express Delivery - OFF 50%! 
+                        Summer Sale For All Swim Suits And Free Express Delivery - OFF 50%!
                         <span className="font-bold ml-2 underline cursor-pointer">ShopNow</span>
                     </p>
                 </div>
@@ -66,11 +63,10 @@ export default function ProfileSeller() {
                                     <li>
                                         <button
                                             onClick={() => setActiveComponent('myProfile')}
-                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${
-                                                activeComponent === 'myProfile'
+                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'myProfile'
                                                     ? 'text-red-500 bg-red-50'
                                                     : 'text-gray-600 hover:text-red-500'
-                                            }`}
+                                                }`}
                                         >
                                             My Profile
                                         </button>
@@ -78,11 +74,10 @@ export default function ProfileSeller() {
                                     <li>
                                         <button
                                             onClick={() => setActiveComponent('addressBook')}
-                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${
-                                                activeComponent === 'addressBook'
+                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'addressBook'
                                                     ? 'text-red-500 bg-red-50'
                                                     : 'text-gray-600 hover:text-red-500'
-                                            }`}
+                                                }`}
                                         >
                                             Address Book
                                         </button>
@@ -90,11 +85,10 @@ export default function ProfileSeller() {
                                     <li>
                                         <button
                                             onClick={() => setActiveComponent('myCredential')}
-                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${
-                                                activeComponent === 'myCredential'
+                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'myCredential'
                                                     ? 'text-red-500 bg-red-50'
                                                     : 'text-gray-600 hover:text-red-500'
-                                            }`}
+                                                }`}
                                         >
                                             My Credential
                                         </button>
@@ -109,11 +103,10 @@ export default function ProfileSeller() {
                                     <li>
                                         <button
                                             onClick={() => setActiveComponent('addProduct')}
-                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${
-                                                activeComponent === 'addProduct'
+                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'addProduct'
                                                     ? 'text-red-500 bg-red-50'
                                                     : 'text-gray-600 hover:text-red-500'
-                                            }`}
+                                                }`}
                                         >
                                             Add product
                                         </button>
@@ -121,11 +114,10 @@ export default function ProfileSeller() {
                                     <li>
                                         <button
                                             onClick={() => setActiveComponent('productLists')}
-                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${
-                                                activeComponent === 'productLists'
+                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'productLists'
                                                     ? 'text-red-500 bg-red-50'
                                                     : 'text-gray-600 hover:text-red-500'
-                                            }`}
+                                                }`}
                                         >
                                             Product lists
                                         </button>
@@ -142,7 +134,6 @@ export default function ProfileSeller() {
                 </div>
             </div>
 
-            <Footer />
         </>
     );
 }
