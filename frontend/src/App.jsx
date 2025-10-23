@@ -10,7 +10,7 @@ import ForgetPassword from './components/pages/ForgetPassword';
 import ResetPassword from './components/pages/ResetPassword';
 import ProfileBuyer from './components/pages/ProfileBuyer';
 import ProfileSeller from './components/ProfileSeller/ProfileSeller';
-import ProfileAdmin from './components/pages/ProfileAdmin';
+import ProfileAdmin from './components/ProfileAdmin/ProfileAdmin';
 
 function App() {
   return (
