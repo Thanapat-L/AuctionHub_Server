@@ -8,7 +8,7 @@ import About from './components/pages/About';
 import SignUp from './components/pages/SignUp';
 import ProfileBuyer from './components/pages/ProfileBuyer';
 import ProfileSeller from './components/ProfileSeller/ProfileSeller';
-import ProfileAdmin from './components/pages/ProfileAdmin';
+import ProfileAdmin from './components/ProfileAdmin/ProfileAdmin';
 
 function App() {
   return (
