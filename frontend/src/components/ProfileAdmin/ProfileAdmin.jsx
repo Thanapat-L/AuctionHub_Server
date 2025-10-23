@@ -27,17 +27,6 @@ export default function ProfileAdmin() {
 
     return (
     <>
-    <Headers />
-    {/* Banner Section */}
-    <div className="bg-blue-900 text-white py-3 px-4">
-        <div className="container mx-auto">
-            <p className="text-sm">
-                Summer Sale For All Swim Suits And Free Express Delivery - OFF 50%! 
-                <span className="font-bold ml-2 underline cursor-pointer">ShopNow</span>
-            </p>
-        </div>
-    </div>
-
     {/* Breadcrumb */}
     <div className="container mx-auto px-4 py-4">
         <div className="flex justify-between items-center">
@@ -114,7 +103,6 @@ export default function ProfileAdmin() {
                     </div>
                 </div>
             </div>
-    <Footer />
     </>
 );
 }
