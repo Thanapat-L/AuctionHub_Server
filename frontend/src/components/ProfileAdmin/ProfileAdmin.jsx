@@ -4,6 +4,7 @@ import Footer from "../common/Footer";
 import MyProfile from "./MyProfile";
 import ProductValidation from "./ProductValidation";
 import ProductValidationList from "./ProductValidationList";
+import ProductStatusLists from "./ProductStatusLists";
 
 
 export default function ProfileAdmin() {
@@ -19,6 +20,8 @@ export default function ProfileAdmin() {
                     return <ProductValidation />;
                 case 'productValidationLists':
                     return <ProductValidationList />;
+                case 'productStatusLists':
+                    return <ProductStatusLists />;
                 default:
                     return <MyProfile />;
             }
@@ -90,6 +93,18 @@ export default function ProfileAdmin() {
                                             }`}
                                         >
                                             Validated list
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button
+                                            onClick={() => setActiveComponent('productStatusLists')}
+                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${
+                                                activeComponent === 'productStatusLists'
+                                                    ? 'text-red-500 bg-red-50'
+                                                    : 'text-gray-600 hover:text-red-500'
+                                            }`}
+                                        >
+                                            Item list
                                         </button>
                                     </li>
                                 </ul>
