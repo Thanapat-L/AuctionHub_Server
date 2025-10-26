@@ -11,6 +11,7 @@ import ResetPassword from './components/pages/ResetPassword';
 import ProfileBuyer from './components/pages/ProfileBuyer';
 import ProfileSeller from './components/ProfileSeller/ProfileSeller';
 import ProfileAdmin from './components/pages/ProfileAdmin';
+import Payment from './components/product/payment';
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
           <Route path="/profile/buyer" element={<ProfileBuyer />} />
           <Route path="/profile/seller" element={<ProfileSeller />} />
           <Route path="/profile/admin" element={<ProfileAdmin />} />
+          <Route path="/cart" element={<Payment />} />
         </Routes>
       </main>
       <Footer /> 
