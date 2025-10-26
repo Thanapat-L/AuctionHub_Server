@@ -28,6 +28,7 @@ function App() {
           <Route path="/profile/buyer" element={<ProfileBuyer />} />
           <Route path="/profile/seller" element={<ProfileSeller />} />
           <Route path="/profile/admin" element={<ProfileAdmin />} />
+          <Route path="/invoice" element={<Invoice />} /> {/* ✅ new invoice route */}
         </Routes>
       </main>
       <Footer /> 
