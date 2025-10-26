@@ -1,11 +1,9 @@
-import Footer from '../common/Footer.jsx';
-import Header from '../common/Header.jsx';  
+
 
 export default function Contact() {  
   return (
     <>
     <div className="min-h-screen bg-white">
-      <Header />
       <main className="container mx-auto p-8">
         <h1 className="text-3xl font-bold mb-4">Contact Us</h1>
         <p className="mb-4">If you have any questions or need assistance, please reach out to us:</p>
@@ -22,7 +20,6 @@ export default function Contact() {
       </main>
       
     </div>
-    <Footer />
     </>
   );
 }
