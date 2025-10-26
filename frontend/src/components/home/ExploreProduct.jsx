@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FiHeart, FiEye, FiRefreshCw } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
 import auctionManager from '../../utils/auctionManager';
 
 // Mock data - จำลองข้อมูลสินค้า Our Product List (60 ชิ้น ประมูลทีละชิ้น ชิ้นละ 60 วินาที)
@@ -298,9 +299,10 @@ export default function ExploreProduct() {
             const isExpired = product.status === 'expired';
             
             return (
-              <div key={product.id} className={`product-card ${isActive ? 'active' : ''} ${isWaiting ? 'waiting' : ''} ${isSold ? 'sold' : ''} ${isExpired ? 'expired' : ''}`}>
-                <div className="product-image-container">
-                  <img src={product.image} alt={product.name} className="product-image" />
+              <Link key={product.id} to={`/bidding/${product.id}`} className="product-link">
+                <div className={`product-card ${isActive ? 'active' : ''} ${isWaiting ? 'waiting' : ''} ${isSold ? 'sold' : ''} ${isExpired ? 'expired' : ''}`}>
+                  <div className="product-image-container">
+                    <img src={product.image} alt={product.name} className="product-image" />
                   
                   {/* Status overlay */}
                   {isSold && <div className="status-overlay sold">SOLD</div>}
@@ -370,6 +372,7 @@ export default function ExploreProduct() {
                   </div>
                 </div>
               </div>
+            </Link>
             );
           })}
         </div>
@@ -573,6 +576,12 @@ export default function ExploreProduct() {
           display: flex;
           gap: 1.5rem;
           transition: transform 0.3s ease;
+        }
+
+        .product-link {
+          text-decoration: none;
+          color: inherit;
+          display: block;
         }
 
         .product-card {
