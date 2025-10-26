@@ -13,6 +13,7 @@ import ResetPassword from './components/pages/ResetPassword';
 import ProfileBuyer from './components/ProfileBuyer/ProfileBuyer';
 import ProfileSeller from './components/ProfileSeller/ProfileSeller';
 import ProfileAdmin from './components/ProfileAdmin/ProfileAdmin';
+import AuctionProductDetail from './components/Biding/AuctionProductDeatil';
 
 function App() {
   return (
@@ -32,6 +33,7 @@ function App() {
           <Route path="/profile/admin" element={<ProfileAdmin />} />
           <Route path="/cart" element={<Payment />} />
           <Route path="/invoice" element={<Invoice />} /> {/* ✅ new invoice route */}
+          <Route path="/auction/:id" element={<AuctionProductDetail />} />
         </Routes>
       </main>
       <Footer /> 

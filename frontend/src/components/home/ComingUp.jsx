@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FiHeart, FiEye, FiClock } from 'react-icons/fi';
 
 // Mock data - จำลองข้อมูลสินค้า 60 ชิ้น
@@ -16,13 +17,28 @@ const generateMockProducts = () => {
       timeLeft: Math.floor(Math.random() * 3600), // เวลาเหลือเป็นวินาที
       status: i <= 45 ? 'active' : statuses[Math.floor(Math.random() * 3)], // 45 ชิ้นแรก active
       views: Math.floor(Math.random() * 500) + 50,
-      likes: Math.floor(Math.random() * 100) + 10
+      likes: Math.floor(Math.random() * 100) + 10,
+      // เพิ่มข้อมูลสำหรับหน้า auction detail
+      auctionId: `LuxOK-${800 + i}`,
+      listedBy: `seller${i}`,
+      category: ['Electronics', 'Jewelry', 'Collectibles', 'Event tickets', 'Memorabilia'][Math.floor(Math.random() * 5)],
+      description: `Premium ${productNames[i % productNames.length]} coming soon. Limited time auction with excellent condition guaranteed.`,
+      condition: 'Used - excellent working condition with minor cosmetic wear.',
+      currentBid: Math.floor(Math.random() * 3000) + 500,
+      totalBids: Math.floor(Math.random() * 15) + 1,
+      timeRemaining: {
+        days: Math.floor(Math.random() * 3) + 1,
+        hours: Math.floor(Math.random() * 24),
+        minutes: Math.floor(Math.random() * 60),
+        seconds: Math.floor(Math.random() * 60)
+      }
     });
   }
   return products;
 };
 
 export default function ComingUp() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [countdown, setCountdown] = useState(3600); // 1 ชั่วโมง = 3600 วินาที
   const [refreshKey, setRefreshKey] = useState(0);
@@ -130,6 +146,29 @@ export default function ComingUp() {
     setShowDropdown(!showDropdown);
   };
 
+  // ฟังก์ชันสำหรับไปหน้า auction detail
+  const handleProductClick = (product) => {
+    if (product.status === 'active') {
+      // ส่งข้อมูลสินค้าผ่าน state
+      navigate(`/auction/${product.id}`, { state: { productData: product } });
+    }
+  };
+
+  // ฟังก์ชันสำหรับ action buttons
+  const handleHeartClick = (e, productId) => {
+    e.stopPropagation();
+    console.log('Added to wishlist:', productId);
+    // เพิ่มลงใน wishlist
+  };
+
+  const handleEyeClick = (e, product) => {
+    e.stopPropagation();
+    // Quick view หรือไปหน้า detail ทันที
+    if (product.status === 'active') {
+      navigate(`/auction/${product.id}`, { state: { productData: product } });
+    }
+  };
+
   // ฟังก์ชันแปลงเวลาเป็น format ที่อ่านได้
   const formatTime = (seconds) => {
     const days = Math.floor(seconds / 86400);
@@ -205,62 +244,95 @@ export default function ComingUp() {
       <div className="products-carousel">
         <div className="products-grid">
           {visibleProducts.map((product) => {
-          const timeLeft = formatTime(product.timeLeft);
-          const isExpired = product.status === 'expired' || product.timeLeft <= 0;
-          const isSold = product.status === 'sold';
-          
-          return (
-            <div key={product.id} className={`product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''}`}>
-              <div className="product-image-container">
-                <img src={product.image} alt={product.name} className="product-image" />
-                
-                {/* Status overlay */}
-                {isSold && <div className="status-overlay sold">SOLD</div>}
-                {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
-                
-                {/* Action buttons */}
-                <div className="product-actions">
-                  <button className="action-btn">
-                    <FiHeart />
-                  </button>
-                  <button className="action-btn">
-                    <FiEye />
-                  </button>
-                </div>
-
-                {/* Countdown for active products */}
-                {!isExpired && !isSold && (
-                  <div className="product-countdown">
-                    <span className="time">{timeLeft.hours}h {timeLeft.minutes}m {timeLeft.seconds}s</span>
+            const timeLeft = formatTime(product.timeLeft);
+            const isExpired = product.status === 'expired' || product.timeLeft <= 0;
+            const isSold = product.status === 'sold';
+            const isClickable = product.status === 'active';
+            
+            return (
+              <div 
+                key={product.id} 
+                className={`product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''} ${isClickable ? 'clickable' : ''}`}
+                onClick={() => handleProductClick(product)}
+                style={{ cursor: isClickable ? 'pointer' : 'not-allowed' }}
+              >
+                <div className="product-image-container">
+                  {/* Placeholder for future image */}
+                  <div className="product-image-placeholder">
+                    <div className="image-icon">
+                      📷
+                    </div>
+                    <p className="image-text">Image Coming Soon</p>
                   </div>
-                )}
-              </div>
+                  
+                  {/* Status overlay */}
+                  {isSold && <div className="status-overlay sold">SOLD</div>}
+                  {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
+                  
+                  {/* Action buttons */}
+                  <div className="product-actions">
+                    <button 
+                      className="action-btn"
+                      onClick={(e) => handleHeartClick(e, product.id)}
+                      title="Add to wishlist"
+                    >
+                      <FiHeart />
+                    </button>
+                    <button 
+                      className="action-btn"
+                      onClick={(e) => handleEyeClick(e, product)}
+                      title="View details"
+                    >
+                      <FiEye />
+                    </button>
+                  </div>
 
-              <div className="product-info">
-                <h3 className="product-id">{product.id}</h3>
-                <p className="product-name">{product.name}</p>
-                <p className="product-price">Start at: ${product.startPrice}</p>
-                
-                {/* Product stats */}
-                <div className="product-stats">
-                  <span className="stat">
-                    <FiEye size={14} /> {product.views}
-                  </span>
-                  <span className="stat">
-                    <FiHeart size={14} /> {product.likes}
-                  </span>
+                  {/* Countdown for active products */}
+                  {!isExpired && !isSold && (
+                    <div className="product-countdown">
+                      <span className="time">{timeLeft.hours}h {timeLeft.minutes}m {timeLeft.seconds}s</span>
+                    </div>
+                  )}
+
+                  {/* Click to view indicator for active items */}
+                  {isClickable && (
+                    <div className="click-indicator">
+                      Click to bid now
+                    </div>
+                  )}
+                </div>
+
+                <div className="product-info">
+                  <h3 className="product-id">{product.id}</h3>
+                  <p className="product-name">{product.name}</p>
+                  <p className="product-price">Start at: ${product.startPrice}</p>
+                  
+                  {/* Current bid for active items */}
+                  {isClickable && (
+                    <p className="current-bid">Current: ${product.currentBid}</p>
+                  )}
+                  
+                  {/* Product stats */}
+                  <div className="product-stats">
+                    <span className="stat">
+                      <FiEye size={14} /> {product.views}
+                    </span>
+                    <span className="stat">
+                      <FiHeart size={14} /> {product.likes}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
         </div>
       </div>
 
       {/* View All Button with Dropdown */}
       <div className="view-all-container">
         <button className="view-all-button" onClick={handleViewAllClick}>
-          View All Products ({products.length} items)
+          View All Upcoming
+          <span className="product-count">({products.length} items)</span>
         </button>
         
         {/* Dropdown showing all products */}
@@ -268,34 +340,36 @@ export default function ComingUp() {
           <div className="dropdown-overlay" onClick={() => setShowDropdown(false)}>
             <div className="dropdown-content" onClick={(e) => e.stopPropagation()}>
               <div className="dropdown-header">
-                <h3>All Products ({products.length} items)</h3>
+                <h3>All Upcoming Products ({products.length} items)</h3>
                 <button className="close-button" onClick={() => setShowDropdown(false)}>
                   ×
                 </button>
               </div>
               
               <div className="dropdown-products-grid">
-                {products
-                  .slice() // สร้าง copy เพื่อไม่ให้กระทบ array เดิม
-                  .sort((a, b) => {
-                    // สำหรับ dropdown: เรียงตามเวลาคงเหลือจากน้อยไปมาก
-                    // สินค้าที่หมดเวลาหรือขายแล้วไว้ท้าย
-                    if (a.status !== 'active' && b.status === 'active') return 1;
-                    if (a.status === 'active' && b.status !== 'active') return -1;
-                    if (a.status !== 'active' && b.status !== 'active') return 0;
-                    
-                    // เรียงตามเวลาคงเหลือ (น้อยไปมาก)
-                    return a.timeLeft - b.timeLeft;
-                  })
-                  .map((product) => {
+                {products.map((product) => {
                   const timeLeft = formatTime(product.timeLeft);
                   const isExpired = product.status === 'expired' || product.timeLeft <= 0;
                   const isSold = product.status === 'sold';
+                  const isClickable = product.status === 'active';
                   
                   return (
-                    <div key={product.id} className={`dropdown-product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''}`}>
+                    <div 
+                      key={product.id} 
+                      className={`dropdown-product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''} ${isClickable ? 'clickable' : ''}`}
+                      onClick={() => {
+                        if (isClickable) {
+                          setShowDropdown(false);
+                          handleProductClick(product);
+                        }
+                      }}
+                      style={{ cursor: isClickable ? 'pointer' : 'not-allowed' }}
+                    >
                       <div className="dropdown-product-image-container">
-                        <img src={product.image} alt={product.name} className="dropdown-product-image" />
+                        {/* Placeholder for future image */}
+                        <div className="dropdown-product-image-placeholder">
+                          <div className="image-icon">📷</div>
+                        </div>
                         
                         {/* Status overlay */}
                         {isSold && <div className="status-overlay sold">SOLD</div>}
@@ -304,7 +378,7 @@ export default function ComingUp() {
                         {/* Countdown for active products */}
                         {!isExpired && !isSold && (
                           <div className="dropdown-product-countdown">
-                            <span className="time">{timeLeft.hours}h {timeLeft.minutes}m {timeLeft.seconds}s</span>
+                            <span className="time">{timeLeft.hours}h {timeLeft.minutes}m</span>
                           </div>
                         )}
                       </div>
@@ -313,10 +387,13 @@ export default function ComingUp() {
                         <h4 className="dropdown-product-id">{product.id}</h4>
                         <p className="dropdown-product-name">{product.name}</p>
                         <p className="dropdown-product-price">Start at: ${product.startPrice}</p>
+                        {isClickable && (
+                          <p className="dropdown-current-bid">Current: ${product.currentBid}</p>
+                        )}
                       </div>
                     </div>
-                    );
-                  })}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -334,7 +411,7 @@ export default function ComingUp() {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          margin-bottom: 1rem;
+          margin-bottom: 2rem;
         }
 
         .header-left {
@@ -359,42 +436,6 @@ export default function ComingUp() {
           margin: 0;
         }
 
-        .countdown-display {
-          text-align: right;
-          margin: 2rem 0;
-          max-width: none;
-        }
-
-        .time-labels {
-          display: flex;
-          gap: 2rem;
-          font-size: 0.875rem;
-          color: #6b7280;
-          margin-bottom: 0.5rem;
-        }
-
-        .time-values {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 2rem;
-          font-weight: 700;
-          color: #1f2937;
-        }
-
-        .time-unit {
-          background: #f3f4f6;
-          padding: 0.5rem 0.75rem;
-          border-radius: 8px;
-          min-width: 60px;
-          display: inline-block;
-        }
-
-        .separator {
-          color: #ef4444;
-          font-weight: 700;
-        }
-
         .navigation-arrows {
           display: flex;
           gap: 0.5rem;
@@ -417,65 +458,104 @@ export default function ComingUp() {
         }
 
         .nav-button:hover:not(.disabled) {
-          background: #e5e7eb;
-          color: #374151;
-          transform: scale(1.05);
+          background: #ef4444;
+          color: white;
+          transform: scale(1.1);
         }
 
         .nav-button.disabled {
-          opacity: 0.4;
+          opacity: 0.5;
           cursor: not-allowed;
-          background: #f9fafb;
-          color: #d1d5db;
+        }
+
+        .countdown-display {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          margin-bottom: 1rem;
+        }
+
+        .time-labels {
+          display: flex;
+          gap: 4rem;
+          margin-bottom: 0.5rem;
+        }
+
+        .time-labels span {
+          font-size: 0.875rem;
+          color: #6b7280;
+          font-weight: 500;
+        }
+
+        .time-values {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+        }
+
+        .time-unit {
+          font-size: 2rem;
+          font-weight: 700;
+          color: #1f2937;
+          min-width: 3rem;
+          text-align: center;
+        }
+
+        .separator {
+          font-size: 2rem;
+          font-weight: 700;
+          color: #ef4444;
         }
 
         .refresh-info {
           display: flex;
           align-items: center;
+          justify-content: center;
           gap: 0.5rem;
           margin-bottom: 2rem;
-          color: #6b7280;
           font-size: 0.9rem;
+          color: #6b7280;
         }
 
         .clock-icon {
-          color: #ef4444;
+          font-size: 1rem;
         }
 
         .products-carousel {
-          overflow: hidden;
           margin-bottom: 3rem;
         }
 
         .products-grid {
           display: flex;
           gap: 1.5rem;
-          transition: transform 0.3s ease;
+          overflow-x: auto;
+          padding-bottom: 1rem;
         }
 
         .product-card {
           background: white;
           border-radius: 12px;
           overflow: hidden;
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-          transition: all 0.3s;
-          position: relative;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          transition: all 0.3s ease;
           flex: 0 0 280px;
           min-width: 280px;
+          position: relative;
         }
 
-        .product-card:hover {
-          transform: translateY(-4px);
-          box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1);
+        .product-card.clickable:hover {
+          transform: translateY(-8px);
+          box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
         }
 
         .product-card.expired {
-          opacity: 0.7;
+          opacity: 0.6;
           filter: grayscale(0.3);
         }
 
         .product-card.sold {
-          opacity: 0.8;
+          opacity: 0.7;
+          filter: grayscale(0.5);
         }
 
         .product-image-container {
@@ -488,6 +568,53 @@ export default function ComingUp() {
           width: 100%;
           height: 100%;
           object-fit: cover;
+          transition: transform 0.3s ease;
+        }
+
+        .product-image-placeholder {
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          transition: transform 0.3s ease;
+        }
+
+        .image-icon {
+          font-size: 2rem;
+          margin-bottom: 0.5rem;
+          opacity: 0.7;
+        }
+
+        .image-text {
+          font-size: 0.875rem;
+          color: #6b7280;
+          font-weight: 500;
+          margin: 0;
+        }
+
+        .dropdown-product-image-placeholder {
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .dropdown-product-image-placeholder .image-icon {
+          font-size: 1.5rem;
+          opacity: 0.7;
+        }
+
+        .product-card.clickable:hover .product-image {
+          transform: scale(1.05);
+        }
+
+        .product-card.clickable:hover .product-image-placeholder {
+          transform: scale(1.05);
         }
 
         .status-overlay {
@@ -495,20 +622,21 @@ export default function ComingUp() {
           top: 50%;
           left: 50%;
           transform: translate(-50%, -50%);
-          padding: 0.75rem 1.5rem;
+          padding: 1rem 2rem;
           border-radius: 8px;
           font-weight: 700;
-          font-size: 1.1rem;
-          color: white;
+          font-size: 1.2rem;
           z-index: 10;
         }
 
         .status-overlay.sold {
-          background: rgba(34, 197, 94, 0.9);
+          background: rgba(239, 68, 68, 0.9);
+          color: white;
         }
 
         .status-overlay.expired {
-          background: rgba(239, 68, 68, 0.9);
+          background: rgba(107, 114, 128, 0.9);
+          color: white;
         }
 
         .product-actions {
@@ -518,6 +646,12 @@ export default function ComingUp() {
           display: flex;
           flex-direction: column;
           gap: 0.5rem;
+          opacity: 0;
+          transition: opacity 0.3s ease;
+        }
+
+        .product-card:hover .product-actions {
+          opacity: 1;
         }
 
         .action-btn {
@@ -530,12 +664,15 @@ export default function ComingUp() {
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          transition: all 0.2s;
+          color: #6b7280;
+          transition: all 0.2s ease;
+          backdrop-filter: blur(10px);
         }
 
         .action-btn:hover {
           background: white;
           transform: scale(1.1);
+          color: #ef4444;
         }
 
         .product-countdown {
@@ -548,6 +685,24 @@ export default function ComingUp() {
           border-radius: 6px;
           font-size: 0.8rem;
           font-weight: 600;
+        }
+
+        .click-indicator {
+          position: absolute;
+          bottom: 0.5rem;
+          right: 0.5rem;
+          background: rgba(239, 68, 68, 0.9);
+          color: white;
+          padding: 0.25rem 0.75rem;
+          border-radius: 6px;
+          font-size: 0.7rem;
+          font-weight: 600;
+          opacity: 0;
+          transition: opacity 0.3s ease;
+        }
+
+        .product-card.clickable:hover .click-indicator {
+          opacity: 1;
         }
 
         .product-info {
@@ -571,6 +726,13 @@ export default function ComingUp() {
           font-size: 1.1rem;
           font-weight: 700;
           color: #ef4444;
+          margin: 0 0 0.25rem 0;
+        }
+
+        .current-bid {
+          font-size: 0.9rem;
+          font-weight: 600;
+          color: #059669;
           margin: 0 0 0.75rem 0;
         }
 
@@ -602,6 +764,7 @@ export default function ComingUp() {
           font-weight: 600;
           cursor: pointer;
           transition: all 0.2s;
+          text-align: center;
         }
 
         .view-all-button:hover {
@@ -615,23 +778,6 @@ export default function ComingUp() {
           font-weight: 400;
           opacity: 0.9;
           margin-top: 0.25rem;
-        }
-
-        .show-less-button {
-          background: #6b7280;
-          color: white;
-          border: none;
-          padding: 1rem 3rem;
-          border-radius: 8px;
-          font-size: 1rem;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.2s;
-        }
-
-        .show-less-button:hover {
-          background: #4b5563;
-          transform: translateY(-2px);
         }
 
         /* Dropdown Styles */
@@ -712,9 +858,19 @@ export default function ComingUp() {
           position: relative;
         }
 
-        .dropdown-product-card:hover {
+        .dropdown-product-card.clickable:hover {
           transform: translateY(-2px);
           box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .dropdown-product-card.expired {
+          opacity: 0.6;
+          filter: grayscale(0.3);
+        }
+
+        .dropdown-product-card.sold {
+          opacity: 0.7;
+          filter: grayscale(0.5);
         }
 
         .dropdown-product-image-container {
@@ -763,23 +919,17 @@ export default function ComingUp() {
           font-size: 0.875rem;
           font-weight: 700;
           color: #ef4444;
+          margin: 0 0 0.25rem 0;
+        }
+
+        .dropdown-current-bid {
+          font-size: 0.8rem;
+          font-weight: 600;
+          color: #059669;
           margin: 0;
         }
 
-        @media (max-width: 1200px) {
-          .product-card {
-            flex: 0 0 250px;
-            min-width: 250px;
-          }
-        }
-
-        @media (max-width: 900px) {
-          .product-card {
-            flex: 0 0 220px;
-            min-width: 220px;
-          }
-        }
-
+        /* Responsive */
         @media (max-width: 768px) {
           .upcoming-products-container {
             padding: 1rem;
@@ -796,18 +946,18 @@ export default function ComingUp() {
             min-width: 200px;
           }
 
-          .dropdown-products-grid {
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-            gap: 0.75rem;
-            padding: 1rem;
-          }
-
           .section-title {
             font-size: 1.5rem;
           }
 
           .time-values {
             font-size: 1.5rem;
+          }
+
+          .dropdown-products-grid {
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 0.75rem;
+            padding: 1rem;
           }
         }
 
