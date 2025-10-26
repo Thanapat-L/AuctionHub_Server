@@ -8,7 +8,7 @@ import SignUp from './components/pages/SignUp';
 import Login from './components/pages/Login';
 import ForgetPassword from './components/pages/ForgetPassword';
 import ResetPassword from './components/pages/ResetPassword';
-import ProfileBuyer from './components/pages/ProfileBuyer';
+import ProfileBuyer from './components/ProfileBuyer/ProfileBuyer';
 import ProfileSeller from './components/ProfileSeller/ProfileSeller';
 import ProfileAdmin from './components/ProfileAdmin/ProfileAdmin';
 
