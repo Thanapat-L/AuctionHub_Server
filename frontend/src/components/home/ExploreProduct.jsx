@@ -1,22 +1,41 @@
 import { useState, useEffect } from 'react';
 import { FiHeart, FiEye, FiRefreshCw } from 'react-icons/fi';
+import auctionManager from '../../utils/auctionManager';
 
-// Mock data - จำลองข้อมูลสินค้า
-const generateMockProducts = () => {
+// Mock data - จำลองข้อมูลสินค้า Our Product List (60 ชิ้น ประมูลทีละชิ้น ชิ้นละ 60 วินาที)
+const generateMockProducts = (sessionNumber = 1) => {
   const products = [];
   const productNames = ['Luxury Watch', 'Camera Pro', 'Teddy Bear', 'Action Figure', 'Vintage Item', 'Art Piece', 'Collectible Card', 'Antique Vase'];
-  const statuses = ['active', 'sold', 'expired'];
   
-  for (let i = 1; i <= 50; i++) {
+  for (let i = 1; i <= 60; i++) {
+    let status, auctionTimeLeft, queuePosition;
+    
+    if (i === 1) {
+      // ชิ้นแรกกำลัง Active Bid (60 วินาที)
+      status = 'active';
+      auctionTimeLeft = 60; // เริ่มต้น 60 วินาที
+      queuePosition = 0;
+    } else {
+      // ชิ้นอื่นๆ รอคิว
+      status = 'waiting';
+      auctionTimeLeft = 0; // ยังไม่มีเวลานับถอยหลัง
+      queuePosition = i - 1;
+    }
+    
     products.push({
-      id: `EXP-${2000 + i}`,
-      name: `${productNames[i % productNames.length]} ${i}`,
+      id: `EXP-S${sessionNumber}-${2000 + i}`,
+      name: `${productNames[i % productNames.length]} ${i} (Session ${sessionNumber})`,
       startPrice: Math.floor(Math.random() * 2000) + 200,
-      image: `https://picsum.photos/300/300?random=${i + 100}`,
-      status: i <= 35 ? 'active' : statuses[Math.floor(Math.random() * 3)], // 35 ชิ้นแรก active
+      currentBid: Math.floor(Math.random() * 500) + 200,
+      image: `https://picsum.photos/300/300?random=${i + (sessionNumber * 100)}`,
+      status: status,
       views: Math.floor(Math.random() * 800) + 100,
       likes: Math.floor(Math.random() * 150) + 20,
-      category: ['Electronics', 'Jewelry', 'Collectibles', 'Event tickets', 'Memorabilia'][Math.floor(Math.random() * 5)]
+      category: ['Electronics', 'Jewelry', 'Collectibles', 'Event tickets', 'Memorabilia'][Math.floor(Math.random() * 5)],
+      auctionTimeLeft: auctionTimeLeft,
+      queuePosition: queuePosition,
+      completedAt: null,
+      sessionNumber: sessionNumber
     });
   }
   return products;
@@ -27,11 +46,21 @@ export default function ExploreProduct() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [itemsPerRow, setItemsPerRow] = useState(5);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [sessionTimeLeft, setSessionTimeLeft] = useState(3600); // เวลาเซสชันรวม 1 ชั่วโมง (60 นาที)
+  const [currentSession, setCurrentSession] = useState(1); // เซสชันปัจจุบัน
+  const [totalAuctionTime, setTotalAuctionTime] = useState(0); // เวลารวมที่ประมูลไปแล้ว
 
-  // สร้างข้อมูลสินค้าเมื่อ component mount
+  // สร้างข้อมูลสินค้าเมื่อ component mount หรือเปลี่ยนเซสชัน
   useEffect(() => {
-    setProducts(generateMockProducts());
-  }, []);
+    const newProducts = generateMockProducts(currentSession);
+    setProducts(newProducts);
+    
+    if (currentSession === 1) {
+      console.log(`เริ่มเซสชันแรก: Our Product List (${newProducts.length} รายการ)`);
+    } else {
+      console.log(`เซสชันที่ ${currentSession}: นำสินค้าจาก Upcoming Products มาประมูลใหม่ (${newProducts.length} รายการ)`);
+    }
+  }, [currentSession]);
 
   // ตรวจสอบขนาดหน้าจอเพื่อกำหนดจำนวนสินค้าต่อแถว
   useEffect(() => {
@@ -55,6 +84,139 @@ export default function ExploreProduct() {
     return () => window.removeEventListener('resize', updateItemsPerRow);
   }, []);
 
+  // อัพเดตการประมูลแบบเป็นลำดับ (ทีละ 1 ชิ้นเท่านั้นที่ Active)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      // อัพเดตเวลาเซสชันรวม
+      setSessionTimeLeft(prevTime => {
+        const newTime = Math.max(0, prevTime - 1);
+        
+        // เมื่อครบ 1 ชั่วโมง (เวลาเหลือ = 0) ให้เริ่มเซสชันใหม่
+        if (newTime === 0) {
+          setCurrentSession(prev => prev + 1);
+          setTotalAuctionTime(prev => prev + 3600);
+          return 3600; // รีเซ็ตเป็น 1 ชั่วโมงใหม่
+        }
+        
+        return newTime;
+      });
+      
+      setProducts(prevProducts => {
+        let hasActiveItem = false;
+        let nextWaitingItem = null;
+        
+        // ขั้นตอน 1: อัพเดตสินค้าที่กำลัง Active และหา item ถัดไปที่รอคิว
+        const updatedProducts = prevProducts.map((product, index) => {
+          // อัพเดตเฉพาะสินค้าที่กำลัง Active เท่านั้น
+          if (product.status === 'active') {
+            // ป้องกันไม่ให้มี Active หลายชิ้น - เก็บเฉพาะชิ้นแรกที่เจอ
+            if (hasActiveItem) {
+              // ถ้ามี Active แล้ว ให้ชิ้นนี้กลับไปเป็น waiting
+              return {
+                ...product,
+                status: 'waiting',
+                auctionTimeLeft: 0,
+                queuePosition: index
+              };
+            }
+            
+            hasActiveItem = true;
+            const updatedAuctionTime = Math.max(0, product.auctionTimeLeft - 1);
+            
+            // เมื่อเวลาประมูลของชิ้นปัจจุบันหมด
+            if (updatedAuctionTime === 0) {
+              hasActiveItem = false; // รีเซ็ต flag เพื่อให้ชิ้นถัดไปเริ่มได้
+              return {
+                ...product,
+                auctionTimeLeft: 0,
+                status: Math.random() > 0.2 ? 'sold' : 'expired', // 80% โอกาสขาย
+                currentBid: Math.random() > 0.2 ? product.currentBid + Math.floor(Math.random() * 300) + 150 : product.currentBid,
+                completedAt: Date.now()
+              };
+            }
+            
+            return {
+              ...product,
+              auctionTimeLeft: updatedAuctionTime
+            };
+          }
+          
+          // เก็บ item แรกที่รอคิว (เฉพาะถ้ายังไม่เจอ)
+          if (product.status === 'waiting' && !nextWaitingItem && product.queuePosition === Math.min(...prevProducts.filter(p => p.status === 'waiting').map(p => p.queuePosition))) {
+            nextWaitingItem = product;
+          }
+          
+          return product;
+        });
+
+        // ขั้นตอน 2: ถ้าไม่มี Active item แล้ว ให้เริ่ม item ถัดไปที่รอคิว
+        let activatedNext = false;
+        const finalProducts = updatedProducts.map(product => {
+          // ถ้าไม่มี active item และนี่คือ item แรกที่รอคิว และยังไม่ได้ activate ใครเลย
+          if (!hasActiveItem && !activatedNext && product.status === 'waiting' && product === nextWaitingItem) {
+            activatedNext = true; // ป้องกันไม่ให้ activate หลายชิ้น
+            return {
+              ...product,
+              status: 'active',
+              auctionTimeLeft: 60, // เริ่มประมูล 60 วินาที
+              queuePosition: 0
+            };
+          }
+          
+          return product;
+        });
+
+        // ขั้นตอน 3: ตรวจสอบและแก้ไขให้มี Active เพียงชิ้นเดียว
+        const activeCount = finalProducts.filter(p => p.status === 'active').length;
+        let correctedProducts = finalProducts;
+        
+        if (activeCount > 1) {
+          // ถ้ามี Active มากกว่า 1 ชิ้น ให้เก็บเฉพาะชิ้นแรก
+          let foundFirst = false;
+          correctedProducts = finalProducts.map(product => {
+            if (product.status === 'active') {
+              if (!foundFirst) {
+                foundFirst = true;
+                return product; // เก็บชิ้นแรก
+              } else {
+                // ชิ้นอื่นๆ กลับไปเป็น waiting
+                return {
+                  ...product,
+                  status: 'waiting',
+                  auctionTimeLeft: 0
+                };
+              }
+            }
+            return product;
+          });
+        }
+
+        // เรียงลำดับ: active -> waiting (ตาม queue) -> sold (ตามเวลา) -> expired
+        return correctedProducts.sort((a, b) => {
+          const statusOrder = { 'active': 1, 'waiting': 2, 'sold': 3, 'expired': 4 };
+          
+          if (statusOrder[a.status] !== statusOrder[b.status]) {
+            return statusOrder[a.status] - statusOrder[b.status];
+          }
+          
+          // ถ้าเป็น waiting ให้เรียงตาม queue position
+          if (a.status === 'waiting' && b.status === 'waiting') {
+            return a.queuePosition - b.queuePosition;
+          }
+          
+          // ถ้าเป็น sold ให้เรียงตามเวลาที่เสร็จสิ้น (ใหม่ไว้หน้า)
+          if (a.status === 'sold' && b.status === 'sold') {
+            return (b.completedAt || 0) - (a.completedAt || 0);
+          }
+          
+          return 0;
+        });
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
   // กำหนดจำนวนสินค้าที่จะแสดง - แสดงแค่แถวเดียว
   const visibleProducts = products.slice(currentSlide, currentSlide + itemsPerRow);
   
@@ -72,6 +234,18 @@ export default function ExploreProduct() {
     setShowDropdown(!showDropdown);
   };
 
+  // ฟังก์ชันแปลงเวลาเป็น format ที่อ่านได้
+  const formatTime = (seconds) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const formatAuctionTime = (seconds) => {
+    return `${String(seconds).padStart(2, '0')}s`;
+  };
+
   return (
     <div className="explore-products-container">
       {/* Header */}
@@ -79,6 +253,15 @@ export default function ExploreProduct() {
         <div className="header-left">
           <div className="explore-badge">Explore</div>
           <h2 className="section-title">Our Product List</h2>
+          <div className="auction-session-info">
+            <span className="session-badge">เซสชันที่ {currentSession}</span>
+            <span className="session-timer">
+              เวลาเหลือ: {Math.floor(sessionTimeLeft / 3600)}h {Math.floor((sessionTimeLeft % 3600) / 60)}m {sessionTimeLeft % 60}s
+            </span>
+            <span className="cycle-info">
+              ({products.length} รายการ × 60 วิ = {products.length} นาที)
+            </span>
+          </div>
         </div>
         
         <div className="navigation-arrows">
@@ -99,27 +282,29 @@ export default function ExploreProduct() {
         </div>
       </div>
 
-      {/* Product info */}
+      {/* Product info with session timer */}
       <div className="product-info">
         <FiRefreshCw className="refresh-icon" />
-        <span>Showing {currentSlide + 1}-{Math.min(currentSlide + itemsPerRow, products.length)} of {products.length} products</span>
+        <span>Active Auction Session: {formatTime(sessionTimeLeft)} | Active Items: {products.filter(p => p.status === 'active').length} | Showing {currentSlide + 1}-{Math.min(currentSlide + itemsPerRow, products.length)} of {products.length} products</span>
       </div>
 
       {/* Products Carousel - Single Row */}
       <div className="products-carousel">
         <div className="products-grid">
           {visibleProducts.map((product) => {
-            const isExpired = product.status === 'expired';
+            const isActive = product.status === 'active';
+            const isWaiting = product.status === 'waiting';
             const isSold = product.status === 'sold';
+            const isExpired = product.status === 'expired';
             
             return (
-              <div key={product.id} className={`product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''}`}>
+              <div key={product.id} className={`product-card ${isActive ? 'active' : ''} ${isWaiting ? 'waiting' : ''} ${isSold ? 'sold' : ''} ${isExpired ? 'expired' : ''}`}>
                 <div className="product-image-container">
                   <img src={product.image} alt={product.name} className="product-image" />
                   
                   {/* Status overlay */}
                   {isSold && <div className="status-overlay sold">SOLD</div>}
-                  {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
+                  {isExpired && <div className="status-overlay expired">EXPIRED</div>}
                   
                   {/* Action buttons */}
                   <div className="product-actions">
@@ -131,6 +316,27 @@ export default function ExploreProduct() {
                     </button>
                   </div>
 
+                  {/* Auction countdown for active products */}
+                  {isActive && (
+                    <div className="auction-countdown">
+                      <span className="countdown-time">{formatAuctionTime(product.auctionTimeLeft)}</span>
+                    </div>
+                  )}
+
+                  {/* Queue position for waiting products */}
+                  {isWaiting && (
+                    <div className="queue-position">
+                      <span className="queue-text">Queue #{product.queuePosition}</span>
+                    </div>
+                  )}
+
+                  {/* Next Up indicator */}
+                  {isWaiting && product.queuePosition === 1 && (
+                    <div className="next-up-indicator">
+                      <span>NEXT UP</span>
+                    </div>
+                  )}
+
                   {/* Category badge */}
                   <div className="category-badge">
                     {product.category}
@@ -140,7 +346,18 @@ export default function ExploreProduct() {
                 <div className="product-info">
                   <h3 className="product-id">{product.id}</h3>
                   <p className="product-name">{product.name}</p>
-                  <p className="product-price">Start at: ${product.startPrice}</p>
+                  <div className="price-info">
+                    <p className="start-price">Start: ${product.startPrice}</p>
+                    <p className="current-bid">Current Bid: ${product.currentBid}</p>
+                  </div>
+                  
+                  {/* Auction status */}
+                  <div className="auction-status">
+                    {isActive && <span className="status-active">🔴 LIVE AUCTION</span>}
+                    {isWaiting && <span className="status-waiting">⏳ WAITING</span>}
+                    {isSold && <span className="status-sold">✅ SOLD</span>}
+                    {isExpired && <span className="status-expired">❌ EXPIRED</span>}
+                  </div>
                   
                   {/* Product stats */}
                   <div className="product-stats">
@@ -177,17 +394,21 @@ export default function ExploreProduct() {
               
               <div className="dropdown-products-grid">
                 {products.map((product) => {
-                  const isExpired = product.status === 'expired';
+                  const isActive = product.status === 'active';
+                  const isWaiting = product.status === 'waiting';
                   const isSold = product.status === 'sold';
+                  const isExpired = product.status === 'expired';
                   
                   return (
-                    <div key={product.id} className={`dropdown-product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''}`}>
+                    <div key={product.id} className={`dropdown-product-card ${product.status}`}>
                       <div className="dropdown-product-image-container">
                         <img src={product.image} alt={product.name} className="dropdown-product-image" />
                         
-                        {/* Status overlay */}
-                        {isSold && <div className="status-overlay sold">SOLD</div>}
-                        {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
+                        {/* Status overlay for all statuses */}
+                        {isActive && <div className="status-overlay active-bid">🔴 ACTIVE BID</div>}
+                        {isWaiting && <div className="status-overlay waiting">⏳ WAITING</div>}
+                        {isSold && <div className="status-overlay sold">✅ SOLD</div>}
+                        {isExpired && <div className="status-overlay expired">❌ EXPIRED</div>}
                         
                         {/* Category badge */}
                         <div className="dropdown-category-badge">
@@ -198,7 +419,26 @@ export default function ExploreProduct() {
                       <div className="dropdown-product-info">
                         <h4 className="dropdown-product-id">{product.id}</h4>
                         <p className="dropdown-product-name">{product.name}</p>
-                        <p className="dropdown-product-price">Start at: ${product.startPrice}</p>
+                        <div className="dropdown-price-info">
+                          <p className="dropdown-start-price">Start: ${product.startPrice}</p>
+                          {(isActive || isSold) && (
+                            <p className="dropdown-current-bid">Current: ${product.currentBid}</p>
+                          )}
+                        </div>
+                        
+                        {/* Time info for active items */}
+                        {isActive && (
+                          <p className="dropdown-auction-time">
+                            ⏱️ {formatAuctionTime(product.auctionTimeLeft)}
+                          </p>
+                        )}
+                        
+                        {/* Queue position for waiting items */}
+                        {isWaiting && (
+                          <p className="dropdown-queue-position">
+                            Queue: #{product.queuePosition}
+                          </p>
+                        )}
                       </div>
                     </div>
                   );
@@ -243,6 +483,38 @@ export default function ExploreProduct() {
           font-weight: 700;
           color: #1f2937;
           margin: 0;
+        }
+
+        .auction-session-info {
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          margin-top: 8px;
+          flex-wrap: wrap;
+        }
+
+        .session-badge {
+          background: linear-gradient(45deg, #10B981, #059669);
+          color: white;
+          padding: 4px 8px;
+          border-radius: 8px;
+          font-size: 11px;
+          font-weight: 600;
+        }
+
+        .session-timer {
+          background: #FEF3C7;
+          color: #D97706;
+          padding: 4px 8px;
+          border-radius: 8px;
+          font-size: 11px;
+          font-weight: 600;
+        }
+
+        .cycle-info {
+          color: #6B7280;
+          font-size: 11px;
+          font-weight: 500;
         }
 
         .navigation-arrows {
@@ -342,23 +614,44 @@ export default function ExploreProduct() {
 
         .status-overlay {
           position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          padding: 0.75rem 1.5rem;
-          border-radius: 8px;
-          font-weight: 700;
-          font-size: 1.1rem;
+          top: 8px;
+          left: 8px;
+          padding: 4px 8px;
+          border-radius: 6px;
+          font-weight: 600;
+          font-size: 0.75rem;
           color: white;
           z-index: 10;
+          backdrop-filter: blur(4px);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .status-overlay.active-bid {
+          background: rgba(239, 68, 68, 0.85);
+          color: white;
+          animation: pulse 2s infinite;
+          box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+        }
+
+        .status-overlay.waiting {
+          background: rgba(245, 158, 11, 0.85);
+          color: white;
+          box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
         }
 
         .status-overlay.sold {
-          background: rgba(34, 197, 94, 0.9);
+          background: rgba(34, 197, 94, 0.85);
+          box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3);
         }
 
         .status-overlay.expired {
-          background: rgba(239, 68, 68, 0.9);
+          background: rgba(107, 114, 128, 0.85);
+          box-shadow: 0 2px 8px rgba(107, 114, 128, 0.3);
+        }
+
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.7; }
         }
 
         .product-actions {
@@ -388,11 +681,37 @@ export default function ExploreProduct() {
           transform: scale(1.1);
         }
 
+        .auction-countdown {
+          position: absolute;
+          top: 0.5rem;
+          left: 0.5rem;
+          background: rgba(239, 68, 68, 0.95);
+          color: white;
+          padding: 0.5rem 1rem;
+          border-radius: 20px;
+          font-weight: 700;
+          font-size: 1rem;
+          border: 2px solid white;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+          animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+          0% { transform: scale(1); }
+          50% { transform: scale(1.05); }
+          100% { transform: scale(1); }
+        }
+
+        .countdown-time {
+          font-family: 'Courier New', monospace;
+          font-weight: 700;
+        }
+
         .category-badge {
           position: absolute;
           bottom: 0.5rem;
           left: 0.5rem;
-          background: rgba(239, 68, 68, 0.9);
+          background: rgba(16, 185, 129, 0.9);
           color: white;
           padding: 0.25rem 0.75rem;
           border-radius: 6px;
@@ -417,11 +736,102 @@ export default function ExploreProduct() {
           margin: 0 0 0.5rem 0;
         }
 
-        .product-price {
+        .price-info {
+          margin: 0.5rem 0;
+        }
+
+        .start-price {
+          font-size: 0.9rem;
+          color: #6b7280;
+          margin: 0;
+        }
+
+        .current-bid {
           font-size: 1.1rem;
           font-weight: 700;
           color: #ef4444;
-          margin: 0 0 0.75rem 0;
+          margin: 0.25rem 0 0 0;
+        }
+
+        .auction-status {
+          margin: 0.5rem 0;
+          padding: 0.25rem 0.5rem;
+          border-radius: 4px;
+          font-size: 0.8rem;
+          font-weight: 600;
+          text-align: center;
+        }
+
+        .status-active {
+          color: #ef4444;
+          background: rgba(239, 68, 68, 0.1);
+          animation: blink 1s infinite;
+        }
+
+        .status-waiting {
+          color: #f59e0b;
+          background: rgba(245, 158, 11, 0.1);
+        }
+
+        .status-sold {
+          color: #10b981;
+          background: rgba(16, 185, 129, 0.1);
+        }
+
+        .status-expired {
+          color: #ef4444;
+          background: rgba(239, 68, 68, 0.1);
+        }
+
+        .queue-position {
+          position: absolute;
+          top: 0.5rem;
+          left: 0.5rem;
+          background: rgba(245, 158, 11, 0.95);
+          color: white;
+          padding: 0.25rem 0.75rem;
+          border-radius: 12px;
+          font-weight: 600;
+          font-size: 0.8rem;
+        }
+
+        .product-card.waiting {
+          opacity: 0.8;
+          border: 2px dashed #f59e0b;
+        }
+
+        .product-card.expired {
+          opacity: 0.6;
+          filter: grayscale(0.5);
+        }
+
+        .next-up-indicator {
+          position: absolute;
+          top: 0.5rem;
+          right: 0.5rem;
+          background: rgba(16, 185, 129, 0.95);
+          color: white;
+          padding: 0.25rem 0.5rem;
+          border-radius: 8px;
+          font-weight: 600;
+          font-size: 0.7rem;
+          animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+          0%, 100% { 
+            transform: scale(1);
+            opacity: 1;
+          }
+          50% { 
+            transform: scale(1.05);
+            opacity: 0.8;
+          }
+        }
+
+        @keyframes blink {
+          0%, 50% { opacity: 1; }
+          51%, 100% { opacity: 0.5; }
         }
 
         .product-stats {
@@ -584,10 +994,40 @@ export default function ExploreProduct() {
           line-height: 1.2;
         }
 
-        .dropdown-product-price {
+        .dropdown-price-info {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+          margin-bottom: 0.5rem;
+        }
+
+        .dropdown-start-price {
+          font-size: 0.8rem;
+          color: #6b7280;
+          margin: 0;
+        }
+
+        .dropdown-current-bid {
           font-size: 0.875rem;
           font-weight: 700;
           color: #ef4444;
+          margin: 0;
+        }
+
+        .dropdown-auction-time {
+          font-size: 0.8rem;
+          font-weight: 600;
+          color: #ef4444;
+          margin: 0;
+          display: flex;
+          align-items: center;
+          gap: 0.25rem;
+        }
+
+        .dropdown-queue-position {
+          font-size: 0.8rem;
+          font-weight: 600;
+          color: #f59e0b;
           margin: 0;
         }
 
