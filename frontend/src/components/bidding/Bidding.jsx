@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FiClock, FiEye, FiHeart, FiCamera, FiTruck, FiRefreshCw } from 'react-icons/fi';
+import RelatedItems from './RelatedItems';
 
 export default function Bidding({ productId }) {
   const [product, setProduct] = useState(null);
@@ -204,24 +205,7 @@ export default function Bidding({ productId }) {
       </div>
 
       {/* Related Items */}
-      <div className="related-items">
-        <h2 className="related-title">🔴 Related Item</h2>
-        <div className="related-grid">
-          {/* Mock related items */}
-          {[
-            { name: 'Casio EX-ZR3200 Compact', price: 3450, image: 'https://picsum.photos/200/150?random=10' },
-            { name: 'Pentax MX 35mm SLR', price: 2700, image: 'https://picsum.photos/200/150?random=11' },
-            { name: 'Leica M4 Black Paint (1970)', price: 49600, image: 'https://picsum.photos/200/150?random=12' },
-            { name: 'Olympus OM-D E-M10 Mark IV', price: 21000, image: 'https://picsum.photos/200/150?random=13' }
-          ].map((item, index) => (
-            <div key={index} className="related-item">
-              <img src={item.image} alt={item.name} />
-              <h4>{item.name}</h4>
-              <p className="related-price">Current Bid ${item.price.toLocaleString()}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+      <RelatedItems category={product?.category} currentProductId={product?.id} />
 
       <style jsx>{`
         .bidding-container {
@@ -533,59 +517,7 @@ export default function Bidding({ productId }) {
           color: #6b7280;
         }
 
-        .related-items {
-          background: white;
-          border-radius: 12px;
-          padding: 2rem;
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
 
-        .related-title {
-          font-size: 1.5rem;
-          font-weight: 700;
-          color: #1f2937;
-          margin: 0 0 1.5rem 0;
-        }
-
-        .related-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-          gap: 1.5rem;
-        }
-
-        .related-item {
-          border: 1px solid #e5e7eb;
-          border-radius: 8px;
-          padding: 1rem;
-          transition: all 0.2s;
-        }
-
-        .related-item:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        }
-
-        .related-item img {
-          width: 100%;
-          height: 150px;
-          object-fit: cover;
-          border-radius: 6px;
-          margin-bottom: 0.75rem;
-        }
-
-        .related-item h4 {
-          font-size: 0.9rem;
-          font-weight: 600;
-          color: #1f2937;
-          margin: 0 0 0.5rem 0;
-        }
-
-        .related-price {
-          font-size: 0.9rem;
-          font-weight: 700;
-          color: #ef4444;
-          margin: 0;
-        }
 
         @media (max-width: 768px) {
           .bidding-content {
