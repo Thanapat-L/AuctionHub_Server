@@ -20,6 +20,7 @@ def get_supabase_client() -> Client:
     return supabase
 
 def run_sql(query: str) -> List[Dict[str, Any]]:
+    print("Executing SQL query:", query)
     resp = supabase.rpc("exec_sql", {"q": query}).execute()
     data = resp.data
     if data is None:

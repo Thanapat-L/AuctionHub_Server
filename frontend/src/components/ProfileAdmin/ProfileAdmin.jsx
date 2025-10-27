@@ -5,6 +5,8 @@ import MyProfile from "./MyProfile";
 import ProductValidation from "./ProductValidation";
 import ProductValidationList from "./ProductValidationList";
 import ProductStatusLists from "./ProductStatusLists";
+import RoleManagement from "./RoleManagement";
+
 
 
 export default function ProfileAdmin() {
@@ -22,6 +24,8 @@ export default function ProfileAdmin() {
                     return <ProductValidationList />;
                 case 'productStatusLists':
                     return <ProductStatusLists />;
+                case 'roleManagement':
+                    return <RoleManagement />;
                 default:
                     return <MyProfile />;
             }
@@ -105,6 +109,24 @@ export default function ProfileAdmin() {
                                             }`}
                                         >
                                             Item list
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                            {/* Role Management Section */}
+                            <div>
+                                <h3 className="font-semibold text-lg mb-3">Role management</h3>
+                                <ul className="space-y-2">
+                                    <li>
+                                        <button
+                                            onClick={() => setActiveComponent('roleManagement')}
+                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${
+                                                activeComponent === 'roleManagement'
+                                                    ? 'text-red-500 bg-red-50'
+                                                    : 'text-gray-600 hover:text-red-500'
+                                            }`}
+                                        >
+                                            User
                                         </button>
                                     </li>
                                 </ul>
