@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [credentials, setCredentials] = useState({
     email: "",
     password: "",
@@ -27,9 +29,19 @@ export default function Login() {
       const data = await res.json();
 
       if (res.ok) {
+        login(data.user, data.token);
         localStorage.setItem("token", data.token);
         alert("Login successful!");
-        navigate("/user-dashboard");
+
+        if (data.user.role_id === "00001") {
+          navigate("/profile/admin");
+        } else if (data.user.role_id === "00002") {
+          navigate("/profile/seller");
+        } else if (data.user.role_id === "00003") {
+          navigate("/profile/buyer");
+        } else {
+          navigate("/");
+        }
       } else {
         alert(data.message || "Invalid email or password");
       }
