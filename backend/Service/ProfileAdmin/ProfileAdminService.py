@@ -23,7 +23,7 @@ def list_users():
         # if getattr(resp, "error", None):
         #     raise Exception(resp.error)
 
-        rows = run_sql("SELECT * FROM users")
+        rows = run_sql("SELECT * FROM users order by user_name")
 
         ROLE_MAP = {
             "00001": "admin",
@@ -54,73 +54,46 @@ def list_users():
 @router.put("/users/{user_id}/role")
 def update_role(user_id: str, body: RoleUpdateIn):
     try:
-        new_role_text = body.role  # e.g. "seller"
-
+        new_role_text = body.role
         ALLOWED = {"admin", "seller", "buyer"}
         if new_role_text not in ALLOWED:
             raise HTTPException(status_code=400, detail="Invalid role")
 
-        # map readable -> DB code
         ROLE_CODE_MAP = {
             "admin": "00001",
             "seller": "00002",
             "buyer": "00003",
         }
-
         role_code = ROLE_CODE_MAP[new_role_text]
 
-        supabase = get_supabase_client()
-        resp = (
-            supabase
-                .table("users")
-                .update({"role_id": role_code})
-                .eq("user_id", user_id)
-                .execute()
-        )
+        sql = f"UPDATE users SET role_id = '{role_code}' WHERE user_id = '{user_id}'"
+        result = run_sql(sql)
 
-        if getattr(resp, "error", None):
-            raise Exception(resp.error)
+        if result.get("error"):
+            raise Exception(result["error"])
 
-        if not resp.data:
-            raise HTTPException(status_code=404, detail="User not found")
+        return {"ok": True, "user_id": user_id, "role": new_role_text}
 
-        return {
-            "ok": True,
-            "user_id": user_id,
-            "role": new_role_text,
-        }
-
-    except HTTPException:
-        raise
     except Exception as e:
         print("ERROR in update_role:", e)
         raise HTTPException(status_code=500, detail=str(e))
 
 
 
+
 @router.delete("/users/{user_id}")
 def delete_user(user_id: str):
     try:
-        supabase = get_supabase_client()
-        resp = (
-            supabase
-                .table("users")
-                .delete()
-                .eq("user_id", user_id)
-                .execute()
-        )
+        sql = f"DELETE FROM users WHERE user_id = '{user_id}'"
+        result = run_sql(sql)
 
-        if getattr(resp, "error", None):
-            raise Exception(resp.error)
-
-        if not resp.data:
-            raise HTTPException(status_code=404, detail="User not found")
+        if result.get("error"):
+            raise Exception(result["error"])
 
         return {"ok": True, "user_id": user_id}
 
-    except HTTPException:
-        raise
     except Exception as e:
         print("ERROR in delete_user:", e)
         raise HTTPException(status_code=500, detail=str(e))
+
 
