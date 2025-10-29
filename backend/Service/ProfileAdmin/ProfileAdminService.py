@@ -10,30 +10,24 @@ class RoleUpdateIn(BaseModel):
 @router.get("/users")
 def list_users():
     try:
-        # supabase = get_supabase_client()
+        db_resp = run_sql("SELECT user_id, user_name, user_email, role_id, created_at FROM users ORDER BY user_name")
 
-        # resp = (
-        #     supabase
-        #         .table("users")
-        #         .select("user_id, user_name, user_email, role_id, created_at")
-        #         .order("created_at", desc=True)
-        #         .execute()
-        # )
+        # 1. DB error?
+        if db_resp.get("status") != "ok":
+            raise Exception(db_resp.get("error", "Unknown DB error"))
 
-        # if getattr(resp, "error", None):
-        #     raise Exception(resp.error)
-
-        rows = run_sql("SELECT * FROM users order by user_name")
+        # 2. actual row data
+        rows = db_resp.get("rows", [])
 
         ROLE_MAP = {
-            "00001": "admin",
-            "00002": "seller",
-            "00003": "buyer",
+            1: "admin",
+            2: "seller",
+            3: "buyer",
         }
 
         result = []
-
         for r in rows:
+            print("User row:", r)
             user = {
                 "user_id": r.get("user_id"),
                 "name": r.get("user_name"),
@@ -43,6 +37,7 @@ def list_users():
             }
             result.append(user)
 
+        result.sort(key=lambda u: (u["name"] or "").lower())
         return result
 
     except Exception as e:
@@ -60,13 +55,13 @@ def update_role(user_id: str, body: RoleUpdateIn):
             raise HTTPException(status_code=400, detail="Invalid role")
 
         ROLE_CODE_MAP = {
-            "admin": "00001",
-            "seller": "00002",
-            "buyer": "00003",
+            "admin": 1,
+            "seller": 2,
+            "buyer": 3,
         }
         role_code = ROLE_CODE_MAP[new_role_text]
 
-        sql = f"UPDATE users SET role_id = '{role_code}' WHERE user_id = '{user_id}'"
+        sql = f"UPDATE users SET role_id = {role_code} WHERE user_id = '{user_id}'"
         result = run_sql(sql)
 
         if result.get("error"):
