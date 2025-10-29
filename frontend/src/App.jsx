@@ -6,11 +6,14 @@ import Contact from './components/pages/Contact';
 import About from './components/pages/About';
 import SignUp from './components/pages/SignUp';
 import Login from './components/pages/Login';
+import Payment from './components/pages/Payment';
+import Invoice from './components/pages/invoice'; 
 import ForgetPassword from './components/pages/ForgetPassword';
 import ResetPassword from './components/pages/ResetPassword';
 import ProfileBuyer from './components/ProfileBuyer/ProfileBuyer';
 import ProfileSeller from './components/ProfileSeller/ProfileSeller';
-import ProfileAdmin from './components/pages/ProfileAdmin';
+import ProfileAdmin from './components/ProfileAdmin/ProfileAdmin';
+import AuctionProductDetail from './components/Biding/AuctionProductDeatil';
 
 function App() {
   return (
@@ -28,6 +31,9 @@ function App() {
           <Route path="/profile/buyer" element={<ProfileBuyer />} />
           <Route path="/profile/seller" element={<ProfileSeller />} />
           <Route path="/profile/admin" element={<ProfileAdmin />} />
+          <Route path="/cart" element={<Payment />} />
+          <Route path="/invoice" element={<Invoice />} /> {/* ✅ new invoice route */}
+          <Route path="/auction/:id" element={<AuctionProductDetail />} />
         </Routes>
       </main>
       <Footer /> 

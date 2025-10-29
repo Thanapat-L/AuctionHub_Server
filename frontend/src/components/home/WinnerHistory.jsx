@@ -6,9 +6,11 @@ export default function WinnerHistory() {
   const PREVIEW_COUNT = 4;
   const [winners, setWinners] = useState([]);
   const [loading, setLoading] = useState(true);
-  // global error message removed — fallback will be silent
   const [showAll, setShowAll] = useState(false);
-  const [failedImages, setFailedImages] = useState({}); // track which images failed to load
+  const [failedImages, setFailedImages] = useState({});
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [itemsPerRow, setItemsPerRow] = useState(4);
+  const [showDropdown, setShowDropdown] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -23,7 +25,6 @@ export default function WinnerHistory() {
       })
       .catch(() => {
         if (!mounted) return;
-        // fallback quietly to sample data (no top-left error message)
         setWinners(sampleData.slice(0, LIMIT));
       })
       .finally(() => mounted && setLoading(false));
@@ -33,124 +34,622 @@ export default function WinnerHistory() {
     };
   }, []);
 
+  // ตรวจสอบขนาดหน้าจอเพื่อกำหนดจำนวนสินค้าต่อแถว
+  useEffect(() => {
+    const updateItemsPerRow = () => {
+      const width = window.innerWidth;
+      if (width >= 1200) {
+        setItemsPerRow(4);
+      } else if (width >= 992) {
+        setItemsPerRow(3);
+      } else if (width >= 768) {
+        setItemsPerRow(2);
+      } else {
+        setItemsPerRow(1);
+      }
+    };
+
+    updateItemsPerRow();
+    window.addEventListener('resize', updateItemsPerRow);
+    return () => window.removeEventListener('resize', updateItemsPerRow);
+  }, []);
+
   const formatPrice = (p) =>
     typeof p === 'number' ? new Intl.NumberFormat('en-US').format(p) : p;
 
-  const visibleItems = showAll ? winners : winners.slice(0, PREVIEW_COUNT);
+  // กำหนดจำนวนสินค้าที่จะแสดง - แสดงแค่แถวเดียว
+  const visibleProducts = winners.slice(currentSlide, currentSlide + itemsPerRow);
+  const maxSlide = Math.max(0, winners.length - itemsPerRow);
 
-  const handleToggle = () => {
-    setShowAll((s) => {
-      const next = !s;
-      if (next) {
-        setTimeout(() => {
-          const el = document.getElementById('winner-grid');
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 50);
-      }
-      return next;
-    });
+  const handlePrevSlide = () => {
+    setCurrentSlide(prev => Math.max(0, prev - 1));
+  };
+
+  const handleNextSlide = () => {
+    setCurrentSlide(prev => Math.min(maxSlide, prev + 1));
+  };
+
+  const handleViewAllClick = () => {
+    setShowDropdown(!showDropdown);
   };
 
   const markImageFailed = (key) => {
     setFailedImages((prev) => ({ ...prev, [key]: true }));
   };
 
+  if (loading) {
+    return (
+      <div className="winner-history-container">
+        <div className="loading-state">Loading winners...</div>
+        <style jsx>{`
+          .winner-history-container {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+          }
+          .loading-state {
+            text-align: center;
+            color: #6b7280;
+            font-size: 1.1rem;
+          }
+        `}</style>
+      </div>
+    );
+  }
+
   return (
-    <section className="px-6 md:px-12 py-12">
-      <div className="flex items-start justify-between mb-8">
-        <div>
-          <div className="inline-flex items-center mb-3">
-            <span className="w-4 h-8 bg-red-400 rounded mr-3" />
-            <span className="text-sm text-red-500">Our {LIMIT} latest products</span>
-          </div>
-          <h2 className="text-4xl font-bold">Winner History✨</h2>
+    <div className="winner-history-container">
+      {/* Header */}
+      <div className="header-section">
+        <div className="header-left">
+          <div className="winner-badge">Winner</div>
+          <h2 className="section-title">Winner History ✨</h2>
         </div>
-
-        <div className="text-right">
-          <button
-            onClick={handleToggle}
-            className="bg-red-500 text-white px-6 py-3 rounded-md"
-            type="button"
+        
+        <div className="navigation-arrows">
+          <button 
+            className={`nav-button ${currentSlide === 0 ? 'disabled' : ''}`}
+            onClick={handlePrevSlide}
+            disabled={currentSlide === 0}
           >
-            {showAll ? 'Hide' : 'View All'}
+            &lt;
           </button>
-          {/* Thai helper text removed as requested */}
+          <button 
+            className={`nav-button ${currentSlide >= maxSlide ? 'disabled' : ''}`}
+            onClick={handleNextSlide}
+            disabled={currentSlide >= maxSlide}
+          >
+            &gt;
+          </button>
         </div>
       </div>
 
-      {loading && <div className="text-gray-500">Loading winners...</div>}
+      {/* Product info */}
+      <div className="product-info">
+        <span>Showing {currentSlide + 1}-{Math.min(currentSlide + itemsPerRow, winners.length)} of {winners.length} winners</span>
+      </div>
 
-      <div id="winner-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {visibleItems.map((w) => {
-          const key = w.id ?? w.sku;
-          const imgFailed = Boolean(failedImages[key]);
-          return (
-            <article key={key} className="bg-white rounded shadow-sm p-4">
-              <div className="relative bg-gray-100 rounded-md overflow-hidden h-56 flex items-center justify-center">
-                <img
-                  src={w.imageUrl || PLACEHOLDER}
-                  alt={w.sku || 'product'}
-                  onError={(e) => {
-                    // mark this item as failed, and replace src with placeholder
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = PLACEHOLDER;
-                    markImageFailed(key);
-                  }}
-                  className="max-h-48 object-contain"
-                />
-
-                {/* small inline error badge inside the image when the image/URL failed */}
-                {imgFailed && (
-                  <div className="absolute left-3 top-3 bg-yellow-100 text-yellow-800 px-2 py-1 text-xs rounded">
-                    Image unavailable
+      {/* Winners Carousel - Single Row */}
+      <div className="products-carousel">
+        <div className="products-grid">
+          {visibleProducts.map((winner) => {
+            const key = winner.id ?? winner.sku;
+            const imgFailed = Boolean(failedImages[key]);
+            
+            return (
+              <div key={key} className="product-card">
+                <div className="product-image-container">
+                  {/* Placeholder for future image */}
+                  <div className="product-image-placeholder">
+                    <div className="image-icon">
+                      🏆
+                    </div>
+                    <p className="image-text">Winner Photo</p>
                   </div>
-                )}
+                  
+                  {/* Action buttons */}
+                  <div className="product-actions">
+                    <button className="action-btn" title="Add to wishlist">
+                      <FiHeart />
+                    </button>
+                    <button className="action-btn" title="View details">
+                      <FiEye />
+                    </button>
+                  </div>
 
-                <div className="absolute right-3 top-3 flex flex-col gap-3">
-                  <button
-                    type="button"
-                    aria-label="favorite"
-                    className="w-10 h-10 bg-white rounded-full shadow flex items-center justify-center"
-                  >
-                    <FiHeart />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="view"
-                    className="w-10 h-10 bg-white rounded-full shadow flex items-center justify-center"
-                  >
-                    <FiEye />
-                  </button>
+                  {/* Winner badge */}
+                  <div className="winner-status-badge">
+                    WINNER
+                  </div>
+                </div>
+
+                <div className="product-info">
+                  <h3 className="product-id">{winner.sku}</h3>
+                  <p className="winner-name">Winner: {winner.winnerName}</p>
+                  <p className="final-price">Final Price: ${formatPrice(winner.finalPrice)}</p>
                 </div>
               </div>
-
-              <div className="mt-4 space-y-2">
-                <div>
-                  <div className="text-xs text-gray-500">Product Name:</div>
-                  <h3 className="text-lg font-semibold">{w.sku}</h3>
-                </div>
-
-                <div>
-                  <div className="text-xs text-gray-500">Winner Name:</div>
-                  <div className="text-sm text-gray-600">{w.winnerName}</div>
-                </div>
-
-                <div>
-                  <div className="text-xs text-gray-500">Final Price:</div>
-                  <div className="text-red-500 font-semibold">${formatPrice(w.finalPrice)}</div>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      {!showAll && winners.length > PREVIEW_COUNT && (
-        <div className="mt-6 text-sm text-gray-600">
-          Showing {PREVIEW_COUNT} of {Math.min(winners.length, LIMIT)} winners.
-        </div>
-      )}
-    </section>
+      {/* View All Button with Dropdown */}
+      <div className="view-all-container">
+        <button className="view-all-button" onClick={handleViewAllClick}>
+          View All Winners
+          <span className="product-count">({winners.length} items)</span>
+        </button>
+        
+        {/* Dropdown showing all winners */}
+        {showDropdown && (
+          <div className="dropdown-overlay" onClick={() => setShowDropdown(false)}>
+            <div className="dropdown-content" onClick={(e) => e.stopPropagation()}>
+              <div className="dropdown-header">
+                <h3>All Winners ({winners.length} items)</h3>
+                <button className="close-button" onClick={() => setShowDropdown(false)}>
+                  ×
+                </button>
+              </div>
+              
+              <div className="dropdown-products-grid">
+                {winners.map((winner) => {
+                  const key = winner.id ?? winner.sku;
+                  const imgFailed = Boolean(failedImages[key]);
+                  
+                  return (
+                    <div key={key} className="dropdown-product-card">
+                      <div className="dropdown-product-image-container">
+                        {/* Placeholder for future image */}
+                        <div className="dropdown-product-image-placeholder">
+                          <div className="image-icon">🏆</div>
+                        </div>
+                        
+                        {/* Winner badge */}
+                        <div className="dropdown-winner-badge">
+                          WINNER
+                        </div>
+                      </div>
+
+                      <div className="dropdown-product-info">
+                        <h4 className="dropdown-product-id">{winner.sku}</h4>
+                        <p className="dropdown-winner-name">Winner: {winner.winnerName}</p>
+                        <p className="dropdown-final-price">Final: ${formatPrice(winner.finalPrice)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <style jsx>{`
+        .winner-history-container {
+          padding: 2rem;
+          max-width: 1400px;
+          margin: 0 auto;
+        }
+
+        .header-section {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 1rem;
+        }
+
+        .header-left {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+        }
+
+        .winner-badge {
+          background-color: #ef4444;
+          color: white;
+          padding: 0.5rem 1rem;
+          border-radius: 4px;
+          font-weight: 600;
+          font-size: 0.9rem;
+        }
+
+        .section-title {
+          font-size: 2rem;
+          font-weight: 700;
+          color: #1f2937;
+          margin: 0;
+        }
+
+        .navigation-arrows {
+          display: flex;
+          gap: 0.5rem;
+        }
+
+        .nav-button {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: #f3f4f6;
+          border: none;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          font-size: 1.1rem;
+          font-weight: 600;
+          transition: all 0.2s;
+          color: #6b7280;
+        }
+
+        .nav-button:hover:not(.disabled) {
+          background: #ef4444;
+          color: white;
+          transform: scale(1.1);
+        }
+
+        .nav-button.disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .product-info {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          margin-bottom: 2rem;
+          font-size: 0.9rem;
+          color: #6b7280;
+        }
+
+        .products-carousel {
+          margin-bottom: 3rem;
+        }
+
+        .products-grid {
+          display: flex;
+          gap: 1.5rem;
+          overflow-x: auto;
+          padding-bottom: 1rem;
+        }
+
+        .product-card {
+          background: white;
+          border-radius: 12px;
+          overflow: hidden;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          transition: all 0.3s ease;
+          flex: 0 0 280px;
+          min-width: 280px;
+          position: relative;
+        }
+
+        .product-card:hover {
+          transform: translateY(-8px);
+          box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .product-image-container {
+          position: relative;
+          height: 200px;
+          overflow: hidden;
+        }
+
+        .product-image-placeholder {
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          transition: transform 0.3s ease;
+        }
+
+        .product-card:hover .product-image-placeholder {
+          transform: scale(1.05);
+        }
+
+        .image-icon {
+          font-size: 2rem;
+          margin-bottom: 0.5rem;
+          opacity: 0.8;
+        }
+
+        .image-text {
+          font-size: 0.875rem;
+          color: #ef4444;
+          font-weight: 500;
+          margin: 0;
+        }
+
+        .product-actions {
+          position: absolute;
+          top: 1rem;
+          right: 1rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          opacity: 0;
+          transition: opacity 0.3s ease;
+        }
+
+        .product-card:hover .product-actions {
+          opacity: 1;
+        }
+
+        .action-btn {
+          width: 36px;
+          height: 36px;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.9);
+          border: none;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          color: #6b7280;
+          transition: all 0.2s ease;
+          backdrop-filter: blur(10px);
+        }
+
+        .action-btn:hover {
+          background: white;
+          transform: scale(1.1);
+          color: #ef4444;
+        }
+
+        .winner-status-badge {
+          position: absolute;
+          bottom: 0.5rem;
+          left: 0.5rem;
+          background: rgba(239, 68, 68, 0.9);
+          color: white;
+          padding: 0.25rem 0.75rem;
+          border-radius: 6px;
+          font-size: 0.8rem;
+          font-weight: 600;
+        }
+
+        .product-info {
+          padding: 1rem;
+        }
+
+        .product-id {
+          font-size: 0.875rem;
+          color: #6b7280;
+          margin: 0 0 0.25rem 0;
+        }
+
+        .winner-name {
+          font-size: 1rem;
+          font-weight: 600;
+          color: #1f2937;
+          margin: 0 0 0.5rem 0;
+        }
+
+        .final-price {
+          font-size: 1.1rem;
+          font-weight: 700;
+          color: #ef4444;
+          margin: 0;
+        }
+
+        .view-all-container {
+          display: flex;
+          justify-content: center;
+        }
+
+        .view-all-button {
+          background: #ef4444;
+          color: white;
+          border: none;
+          padding: 1rem 3rem;
+          border-radius: 8px;
+          font-size: 1rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.2s;
+          text-align: center;
+        }
+
+        .view-all-button:hover {
+          background: #dc2626;
+          transform: translateY(-2px);
+        }
+
+        .product-count {
+          display: block;
+          font-size: 0.875rem;
+          font-weight: 400;
+          opacity: 0.9;
+          margin-top: 0.25rem;
+        }
+
+        /* Dropdown Styles */
+        .dropdown-overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: rgba(0, 0, 0, 0.5);
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 2rem;
+        }
+
+        .dropdown-content {
+          background: white;
+          border-radius: 16px;
+          max-width: 1200px;
+          max-height: 80vh;
+          width: 100%;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .dropdown-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 2rem 2rem 1rem 2rem;
+          border-bottom: 1px solid #e5e7eb;
+        }
+
+        .dropdown-header h3 {
+          margin: 0;
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #1f2937;
+        }
+
+        .close-button {
+          width: 32px;
+          height: 32px;
+          border: none;
+          background: #f3f4f6;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #6b7280;
+        }
+
+        .close-button:hover {
+          background: #e5e7eb;
+        }
+
+        .dropdown-products-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+          gap: 1rem;
+          padding: 2rem;
+          overflow-y: auto;
+          max-height: 60vh;
+        }
+
+        .dropdown-product-card {
+          background: white;
+          border-radius: 8px;
+          overflow: hidden;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+          transition: all 0.2s;
+          position: relative;
+        }
+
+        .dropdown-product-card:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .dropdown-product-image-container {
+          position: relative;
+          height: 120px;
+          overflow: hidden;
+        }
+
+        .dropdown-product-image-placeholder {
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .dropdown-product-image-placeholder .image-icon {
+          font-size: 1.5rem;
+          opacity: 0.7;
+        }
+
+        .dropdown-winner-badge {
+          position: absolute;
+          bottom: 0.25rem;
+          left: 0.25rem;
+          background: rgba(239, 68, 68, 0.9);
+          color: white;
+          padding: 0.125rem 0.5rem;
+          border-radius: 4px;
+          font-size: 0.7rem;
+          font-weight: 600;
+        }
+
+        .dropdown-product-info {
+          padding: 0.75rem;
+        }
+
+        .dropdown-product-id {
+          font-size: 0.75rem;
+          color: #6b7280;
+          margin: 0 0 0.25rem 0;
+        }
+
+        .dropdown-winner-name {
+          font-size: 0.875rem;
+          font-weight: 600;
+          color: #1f2937;
+          margin: 0 0 0.5rem 0;
+          line-height: 1.2;
+        }
+
+        .dropdown-final-price {
+          font-size: 0.875rem;
+          font-weight: 700;
+          color: #ef4444;
+          margin: 0;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+          .winner-history-container {
+            padding: 1rem;
+          }
+
+          .header-section {
+            flex-direction: column;
+            gap: 1rem;
+            text-align: center;
+          }
+
+          .product-card {
+            flex: 0 0 200px;
+            min-width: 200px;
+          }
+
+          .section-title {
+            font-size: 1.5rem;
+          }
+
+          .dropdown-products-grid {
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 0.75rem;
+            padding: 1rem;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .product-card {
+            flex: 0 0 180px;
+            min-width: 180px;
+          }
+
+          .dropdown-overlay {
+            padding: 1rem;
+          }
+
+          .dropdown-products-grid {
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+          }
+        }
+      `}</style>
+    </div>
   );
 }
 

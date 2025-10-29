@@ -1,5 +1,5 @@
 // src/pages/Home.jsx
-import Hero from '../home/Hero';
+// import Hero from '../home/Hero';
 import Categories from '../home/Categories';
 import ExploreProduct from '../home/ExploreProduct';
 import ComingUp from '../home/ComingUp'
@@ -9,7 +9,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-white">
       <main>
-        <Hero />
+        {/* <Hero /> */}
         <Categories />
         <ComingUp />
         <ExploreProduct />
