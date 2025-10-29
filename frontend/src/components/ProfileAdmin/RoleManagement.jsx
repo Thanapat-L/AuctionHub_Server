@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAllUsers, updateUserRole, deleteUser } from "../../services/userService";
+import { getAllUsers, updateUserRole, deleteUser } from "../../services/ProfileAdmin/userService";
 
 const ROLE_OPTIONS = ["admin", "seller", "buyer"];
 

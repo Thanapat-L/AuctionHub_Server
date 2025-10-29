@@ -1,4 +1,4 @@
-import { apiRequest } from "./apiClient";
+import { apiRequest } from "../apiClient";
 
 export async function getAllUsers() {
     return apiRequest("/admin/users");
