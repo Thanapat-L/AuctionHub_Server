@@ -19,9 +19,17 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 def get_supabase_client() -> Client:
     return supabase
 
-def run_sql(query: str) -> List[Dict[str, Any]]:
+from typing import Any, Dict, List
+
+def run_sql(query: str) -> Dict[str, Any]:
+    print("Executing SQL query:", query)
     resp = supabase.rpc("exec_sql", {"q": query}).execute()
-    data = resp.data
+
+    data = resp.data 
     if data is None:
-        return []
+        return {"status": "error", "error": "No data returned from exec_sql"}
+
+    if not isinstance(data, dict):
+        return {"status": "error", "error": "Unexpected shape from exec_sql", "raw": data}
+
     return data
