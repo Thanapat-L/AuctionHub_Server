@@ -1,5 +1,8 @@
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, EmailStr
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 from Service.password_service import PasswordService
 import smtplib
 from email.mime.text import MIMEText

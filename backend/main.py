@@ -2,9 +2,17 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from Service.db_connection import run_sql
-from routes.auth_routes import router as auth_router
 
 app = FastAPI(title="AuctionHub API", version="1.0.0")
+
+# Import routes after app creation to avoid circular imports
+try:
+    from routes.auth_routes import router as auth_router
+    app.include_router(auth_router)
+    print("✅ Auth routes loaded successfully")
+except ImportError as e:
+    print(f"⚠️ Warning: Could not load auth routes: {e}")
+    print("API will run without auth endpoints")
 
 app.add_middleware(
     CORSMiddleware,
@@ -13,9 +21,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Include authentication routes
-app.include_router(auth_router)
 
 @app.get("/")
 def root():
