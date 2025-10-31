@@ -1,3 +1,4 @@
+// ...existing code...
 import React, { useEffect, useState } from 'react';
 
 export default function CompletedOrders() {
@@ -5,6 +6,7 @@ export default function CompletedOrders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [failedImages, setFailedImages] = useState({}); // track per-item image failures
+  const [receivedMap, setReceivedMap] = useState({}); // track per-order "received" state
   const STATUS = 'completed';
 
   useEffect(() => {
@@ -16,12 +18,26 @@ export default function CompletedOrders() {
       })
       .then((data) => {
         if (!mounted) return;
-        setOrders(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : [];
+        setOrders(list);
+        // initialize receivedMap based on server data if any
+        const initial = {};
+        list.forEach((o) => {
+          const key = o.id ?? o.orderId;
+          initial[key] = Boolean(o.status === 'received' || o.received === true);
+        });
+        setReceivedMap(initial);
       })
       .catch(() => {
         if (!mounted) return;
-        // setError('Could not load completed orders — showing sample data');
+        // fallback sample data
         setOrders(sampleDataCompleted);
+        const initial = {};
+        sampleDataCompleted.forEach((o) => {
+          const key = o.id ?? o.orderId;
+          initial[key] = Boolean(o.status === 'received' || o.received === true);
+        });
+        setReceivedMap(initial);
       })
       .finally(() => mounted && setLoading(false));
     return () => {
@@ -34,6 +50,52 @@ export default function CompletedOrders() {
 
   const markImageFailed = (key) => {
     setFailedImages((prev) => ({ ...prev, [key]: true }));
+  };
+
+  const handleReceive = async (order) => {
+    const key = order.id ?? order.orderId;
+    if (receivedMap[key]) return; // already received
+
+    if (!confirm('Confirm you have received this product?')) return;
+
+    // optimistic UI update
+    setReceivedMap((prev) => ({ ...prev, [key]: true }));
+
+    try {
+      // API: mark order as received. Adjust endpoint/method to your backend.
+      const id = order.orderId ?? order.id;
+      const res = await fetch(`/api/orders/${encodeURIComponent(id)}/receive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // body can be empty or include metadata
+      });
+
+      if (!res.ok) {
+        throw new Error('Server rejected the request');
+      }
+
+      const data = await res.json();
+      // update local orders list if backend returned updated order
+      if (data && (data.id || data.orderId)) {
+        setOrders((prev) =>
+          prev.map((o) => {
+            const k = o.id ?? o.orderId;
+            if (k === (data.id ?? data.orderId)) return { ...o, ...data };
+            return o;
+          })
+        );
+      } else {
+        // otherwise mark status locally
+        setOrders((prev) => prev.map((o) => {
+          const k = o.id ?? o.orderId;
+          return k === key ? { ...o, status: 'received', received: true } : o;
+        }));
+      }
+    } catch (err) {
+      // revert optimistic update on failure
+      setReceivedMap((prev) => ({ ...prev, [key]: false }));
+      window.alert('Failed to mark as received. Please try again.');
+    }
   };
 
   if (loading) return <div className="bg-white p-8 rounded shadow">Loading…</div>;
@@ -51,6 +113,7 @@ export default function CompletedOrders() {
           {orders.map((o) => {
             const key = o.id ?? o.orderId;
             const imgFailed = Boolean(failedImages[key]);
+            const isReceived = Boolean(receivedMap[key]);
             return (
               <div key={key} className="flex items-center gap-4 border rounded p-3">
                 <div className="relative">
@@ -104,19 +167,25 @@ export default function CompletedOrders() {
                   {o.note && <div className="mt-2 text-xs text-gray-500">Note: {o.note}</div>}
                 </div>
 
-                {/* <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
-                    className="px-3 py-1 text-sm border rounded text-gray-700"
-                    onClick={() => {
-                      // placeholder: open order detail or navigate to order page
-                      // e.g. using react-router: navigate(`/orders/${o.orderId ?? o.id}`)
-                      window.alert(`Order ${o.orderId ?? o.id} details not implemented`);
-                    }}
-                  >
-                    View
-                  </button>
-                </div> */}
+                <div className="flex flex-col gap-2">
+                  {!isReceived ? (
+                    <button
+                      type="button"
+                      className="px-3 py-1 text-sm border rounded text-white bg-red-500 hover:bg-red-600"
+                      onClick={() => handleReceive(o)}
+                    >
+                      I Receive
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="px-3 py-1 text-sm border rounded text-gray-500 bg-gray-100 cursor-not-allowed"
+                      disabled
+                    >
+                      Received
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}

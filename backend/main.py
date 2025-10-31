@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from Service.db_connection import run_sql
 from Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
+from Service.home import WinnerHistory  # add this import
 
 app = FastAPI()
 
@@ -32,3 +33,4 @@ def query(sql_request: SQLRequest):
 
 # ✅ Register your Role Management API here
 app.include_router(ProfileAdminService.router)
+app.include_router(WinnerHistory.router)
