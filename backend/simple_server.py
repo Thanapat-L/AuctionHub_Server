@@ -41,7 +41,7 @@ app.add_middleware(
 
 # Pydantic models
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    identifier: str  # Can be email or user ID
 
 class ResetPasswordRequest(BaseModel):
     reset_token: str
@@ -60,6 +60,26 @@ def generate_reset_token() -> str:
     """Generate a secure random token"""
     alphabet = string.ascii_letters + string.digits
     return ''.join(secrets.choice(alphabet) for _ in range(32))
+
+def find_user_by_email_or_id(identifier: str):
+    """Find user by email or user ID"""
+    try:
+        # First try to find by email (if contains @)
+        if '@' in identifier:
+            query = f"SELECT id, email, username FROM users WHERE email = '{identifier}'"
+        else:
+            # Try to find by user ID/username
+            query = f"SELECT id, email, username FROM users WHERE id = '{identifier}' OR username = '{identifier}'"
+        
+        result = run_sql(query)
+        
+        if result and len(result) > 0:
+            return result[0]
+        return None
+        
+    except Exception as e:
+        print(f"Error finding user by email or ID: {e}")
+        return None
 
 # API endpoints
 @app.get("/")
@@ -80,32 +100,29 @@ def health_check():
 
 @app.post("/auth/forgot-password", response_model=APIResponse)
 async def forgot_password(request: ForgotPasswordRequest):
-    """Handle forgot password request"""
+    """Handle forgot password request with email or user ID"""
     if not DB_AVAILABLE:
         raise HTTPException(status_code=500, detail="Database not available")
     
     try:
-        # Find user by email
-        query = f"SELECT id, email, username FROM users WHERE email = '{request.email}'"
-        result = run_sql(query)
+        # Find user by email or user ID
+        user = find_user_by_email_or_id(request.identifier)
         
-        if not result or len(result) == 0:
-            # For security, don't reveal if email exists
+        if not user:
+            # For security, don't reveal if email/user ID exists
             return APIResponse(
-                message="If your email is registered, you will receive a password reset link.",
+                message="If your email or user ID is registered, you will receive a password reset link.",
                 success=True
             )
-        
-        user = result[0]
         
         # Generate reset token
         reset_token = generate_reset_token()
         expires_at = datetime.now() + timedelta(hours=24)
         
-        # Store reset request
+        # Store reset request (always use email from database)
         insert_query = f"""
             INSERT INTO password_reset_requests (user_id, email, reset_token, expires_at, created_at, used)
-            VALUES ({user['id']}, '{request.email}', '{reset_token}', '{expires_at}', '{datetime.now()}', false)
+            VALUES ({user['id']}, '{user['email']}', '{reset_token}', '{expires_at}', '{datetime.now()}', false)
         """
         
         run_sql(insert_query)
@@ -114,7 +131,7 @@ async def forgot_password(request: ForgotPasswordRequest):
         reset_link = f"http://localhost:5173/reset-password?token={reset_token}"
         
         return APIResponse(
-            message=f"Password reset link generated! Reset link: {reset_link}",
+            message=f"Password reset link sent to your email ({user['email']}). Reset link: {reset_link}",
             success=True
         )
         

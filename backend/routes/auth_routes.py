@@ -12,7 +12,7 @@ import os
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    identifier: str  # Can be email or user ID
 
 class ResetPasswordRequest(BaseModel):
     reset_token: str
@@ -29,23 +29,23 @@ class ResetPasswordResponse(BaseModel):
 @router.post("/forgot-password", response_model=ForgotPasswordResponse)
 async def forgot_password(request: ForgotPasswordRequest):
     """
-    Handle forgot password request - send reset token via email
+    Handle forgot password request - send reset token via email or user ID
     """
     try:
-        # Find user by email
-        user = PasswordService.find_user_by_email(request.email)
+        # Find user by email or user ID
+        user = PasswordService.find_user_by_email_or_id(request.identifier)
         
         if not user:
-            # For security reasons, don't reveal if email exists or not
+            # For security reasons, don't reveal if email/user ID exists or not
             return ForgotPasswordResponse(
-                message="If your email is registered, you will receive a password reset link.",
+                message="If your email or user ID is registered, you will receive a password reset link.",
                 success=True
             )
         
         # Create password reset request
         reset_token = PasswordService.create_password_reset_request(
             user_id=user['id'],
-            email=request.email
+            email=user['email']  # Always use email from database
         )
         
         if not reset_token:
@@ -59,10 +59,10 @@ async def forgot_password(request: ForgotPasswordRequest):
         reset_link = f"http://localhost:5173/reset-password?token={reset_token}"
         
         # TODO: Implement actual email sending here
-        # send_reset_email(request.email, reset_link)
+        # send_reset_email(user['email'], reset_link)
         
         return ForgotPasswordResponse(
-            message=f"Password reset link sent to your email. Reset link: {reset_link}",
+            message=f"Password reset link sent to your email ({user['email']}). Reset link: {reset_link}",
             success=True
         )
         

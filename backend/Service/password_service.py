@@ -35,6 +35,37 @@ class PasswordService:
             return None
     
     @staticmethod
+    def find_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
+        """Find user by user ID"""
+        try:
+            # Query to find user by ID (support both string and int ID)
+            query = f"SELECT id, email, username FROM users WHERE id = '{user_id}' OR username = '{user_id}'"
+            result = run_sql(query)
+            
+            if result and len(result) > 0:
+                return result[0]
+            return None
+            
+        except Exception as e:
+            print(f"Error finding user by ID: {e}")
+            return None
+    
+    @staticmethod
+    def find_user_by_email_or_id(identifier: str) -> Optional[Dict[str, Any]]:
+        """Find user by email or user ID"""
+        try:
+            # First try to find by email (if contains @)
+            if '@' in identifier:
+                return PasswordService.find_user_by_email(identifier)
+            else:
+                # Try to find by user ID/username
+                return PasswordService.find_user_by_id(identifier)
+                
+        except Exception as e:
+            print(f"Error finding user by email or ID: {e}")
+            return None
+    
+    @staticmethod
     def create_password_reset_request(user_id: int, email: str) -> Optional[str]:
         """Create a password reset request and return reset token"""
         try:
