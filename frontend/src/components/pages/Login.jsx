@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [credentials, setCredentials] = useState({
     email: "",
     password: "",
   });
+  const [isLoading, setIsLoading] = useState(false); // ✅ ย้ายขึ้นมาด้านบน
 
   const handleChange = (e) => {
     setCredentials({
@@ -17,6 +20,8 @@ export default function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    setIsLoading(true);
+
     try {
       const res = await fetch("http://localhost:5000/api/users/login", {
         method: "POST",
@@ -27,15 +32,26 @@ export default function Login() {
       const data = await res.json();
 
       if (res.ok) {
+        login(data.user, data.token);
         localStorage.setItem("token", data.token);
         alert("Login successful!");
-        navigate("/user-dashboard");
+
+        const roleRoutes = {
+          1: "/profile/admin",    
+          2: "/profile/seller",   
+          3: "/profile/buyer",    
+        };
+
+        navigate(roleRoutes[data.user.role_id] || "/");
+
       } else {
-        alert(data.message || "Invalid email or password");
+        alert(data.detail || data.message || "Invalid email or password");
       }
     } catch (error) {
       console.error("Login error:", error);
-      alert("Something went wrong. Please try again.");
+      alert(`Error: ${error.message || "Something went wrong. Please try again."}`);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -55,6 +71,7 @@ export default function Login() {
           className="border p-2 rounded"
           value={credentials.email}
           onChange={handleChange}
+          disabled={isLoading} // ✅ เพิ่ม
           required
         />
         <input
@@ -64,13 +81,15 @@ export default function Login() {
           className="border p-2 rounded"
           value={credentials.password}
           onChange={handleChange}
+          disabled={isLoading} // ✅ เพิ่ม
           required
         />
         <button
           type="submit"
-          className="bg-red-500 text-white py-2 rounded hover:bg-red-600"
+          disabled={isLoading} // ✅ เพิ่ม
+          className="bg-red-500 text-white py-2 rounded hover:bg-red-600 disabled:bg-gray-400 disabled:cursor-not-allowed" // ✅ เพิ่ม disabled styles
         >
-          Log In
+          {isLoading ? "Logging in..." : "Log In"} {/* ✅ เพิ่ม loading text */}
         </button>
       </form>
 
