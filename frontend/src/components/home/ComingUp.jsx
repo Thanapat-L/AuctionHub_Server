@@ -2,14 +2,15 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiHeart, FiEye, FiClock } from 'react-icons/fi';
 
-// Mock data - จำลองข้อมูลสินค้า Upcoming Products (สินค้าในรอบการประมูลถัดไป)
-const generateUpcomingProducts = () => {
+// Mock data - จำลองข้อมูลสินค้า 60 ชิ้น
+const generateMockProducts = () => {
   const products = [];
-  const productNames = ['Premium Watch', 'Pro Camera', 'Collector Bear', 'Limited Figure', 'Antique Item', 'Rare Art', 'Special Card', 'Classic Vase'];
+  const productNames = ['Luxury Watch', 'Camera Pro', 'Teddy Bear', 'Action Figure', 'Vintage Item'];
+  const statuses = ['active', 'sold', 'expired'];
   
   for (let i = 1; i <= 60; i++) {
     products.push({
-      id: `UP-${3000 + i}`,
+      id: `PRD-${1000 + i}`,
       name: `${productNames[i % productNames.length]} ${i}`,
       startPrice: Math.floor(Math.random() * 1000) + 100,
       image: `https://picsum.photos/300/300?random=${i}`,
@@ -46,14 +47,23 @@ export default function ComingUp() {
   const [currentSlide, setCurrentSlide] = useState(0); // สำหรับ carousel
   const [showDropdown, setShowDropdown] = useState(false); // สำหรับ dropdown
 
-  // สร้างข้อมูลสินค้า Upcoming เมื่อ component mount หรือ refresh
+  // สร้างข้อมูลสินค้าเมื่อ component mount หรือ refresh
   useEffect(() => {
-    const newProducts = generateUpcomingProducts();
-    // เรียงลำดับตาม id หรือลำดับที่จะเข้าประมูล
+    const newProducts = generateMockProducts();
+    // เรียงลำดับตามเวลาคงเหลือ (น้อยสุดไว้ซ้าย)
+    newProducts.sort((a, b) => {
+      // สินค้าที่หมดเวลาหรือขายแล้วไว้ท้าย
+      if (a.status !== 'active' && b.status === 'active') return 1;
+      if (a.status === 'active' && b.status !== 'active') return -1;
+      if (a.status !== 'active' && b.status !== 'active') return 0;
+      
+      // เรียงตามเวลาคงเหลือ (น้อยไปมาก)
+      return a.timeLeft - b.timeLeft;
+    });
     setProducts(newProducts);
   }, [refreshKey]);
 
-  // Timer สำหรับ countdown จนถึงเซสชันประมูลถัดไป และอัพเดตเวลาของสินค้า
+  // Countdown timer สำหรับรีเฟรชหน้า
   useEffect(() => {
     const timer = setInterval(() => {
       setCountdown(prev => {
@@ -69,8 +79,33 @@ export default function ComingUp() {
     return () => clearInterval(timer);
   }, []);
 
-  // ไม่ต้องมี timer แยกสำหรับสินค้าแต่ละชิ้น เพราะจะใช้ countdown เดียวสำหรับทั้งรอบ
-  // แทนที่จะเป็น useEffect ที่ไม่จำเป็น
+  // อัพเดตเวลาคงเหลือของแต่ละสินค้า
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setProducts(prevProducts => {
+        const updatedProducts = prevProducts.map(product => ({
+          ...product,
+          timeLeft: Math.max(0, product.timeLeft - 1),
+          status: product.timeLeft <= 1 && product.status === 'active' ? 'expired' : product.status
+        }));
+        
+        // เรียงลำดับใหม่ทุกครั้งที่อัพเดต
+        updatedProducts.sort((a, b) => {
+          // สินค้าที่หมดเวลาหรือขายแล้วไว้ท้าย
+          if (a.status !== 'active' && b.status === 'active') return 1;
+          if (a.status === 'active' && b.status !== 'active') return -1;
+          if (a.status !== 'active' && b.status !== 'active') return 0;
+          
+          // เรียงตามเวลาคงเหลือ (น้อยไปมาก)
+          return a.timeLeft - b.timeLeft;
+        });
+        
+        return updatedProducts;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   // ตรวจสอบขนาดหน้าจอเพื่อกำหนดจำนวนสินค้าต่อแถว
   useEffect(() => {
@@ -136,30 +171,15 @@ export default function ComingUp() {
 
   // ฟังก์ชันแปลงเวลาเป็น format ที่อ่านได้
   const formatTime = (seconds) => {
-    // ตรวจสอบว่าเป็นตัวเลขที่ถูกต้องหรือไม่
-    if (!seconds || isNaN(seconds) || seconds < 0) {
-      return { days: '00', hours: '00', minutes: '00', seconds: '00' };
-    }
-    
     const days = Math.floor(seconds / 86400);
     const hours = Math.floor((seconds % 86400) / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = Math.floor(seconds % 60);
+    const secs = seconds % 60;
 
     if (days > 0) {
-      return { 
-        days: String(days).padStart(2, '0'), 
-        hours: String(hours).padStart(2, '0'), 
-        minutes: String(minutes).padStart(2, '0'), 
-        seconds: String(secs).padStart(2, '0') 
-      };
+      return { days: String(days).padStart(2, '0'), hours: String(hours).padStart(2, '0'), minutes: String(minutes).padStart(2, '0'), seconds: String(secs).padStart(2, '0') };
     }
-    return { 
-      days: '00', 
-      hours: String(hours).padStart(2, '0'), 
-      minutes: String(minutes).padStart(2, '0'), 
-      seconds: String(secs).padStart(2, '0') 
-    };
+    return { days: '00', hours: String(hours).padStart(2, '0'), minutes: String(minutes).padStart(2, '0'), seconds: String(secs).padStart(2, '0') };
   };
 
   const formatCountdown = (seconds) => {
@@ -351,10 +371,9 @@ export default function ComingUp() {
                           <div className="image-icon">📷</div>
                         </div>
                         
-                        {/* Upcoming badge */}
-                        <div className="dropdown-upcoming-badge">
-                          UPCOMING
-                        </div>
+                        {/* Status overlay */}
+                        {isSold && <div className="status-overlay sold">SOLD</div>}
+                        {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
                         
                         {/* Countdown for active products */}
                         {!isExpired && !isSold && (
@@ -819,51 +838,6 @@ export default function ComingUp() {
 
         .close-button:hover {
           background: #e5e7eb;
-        }
-
-        .upcoming-badge {
-          position: absolute;
-          top: 0.5rem;
-          left: 0.5rem;
-          background: rgba(59, 130, 246, 0.95);
-          color: white;
-          padding: 0.25rem 0.75rem;
-          border-radius: 12px;
-          font-weight: 600;
-          font-size: 0.8rem;
-        }
-
-        .product-card.upcoming {
-          border: 2px solid #3b82f6;
-          background: rgba(59, 130, 246, 0.05);
-        }
-
-        .estimated-value {
-          font-size: 0.9rem;
-          color: #6b7280;
-          margin: 0.25rem 0 0 0;
-        }
-
-        .dropdown-upcoming-badge {
-          position: absolute;
-          top: 0.25rem;
-          left: 0.25rem;
-          background: rgba(59, 130, 246, 0.9);
-          color: white;
-          padding: 0.125rem 0.5rem;
-          border-radius: 8px;
-          font-size: 0.7rem;
-          font-weight: 600;
-        }
-
-        .dropdown-price-info {
-          margin: 0.5rem 0;
-        }
-
-        .dropdown-estimated-value {
-          font-size: 0.75rem;
-          color: #6b7280;
-          margin: 0.25rem 0 0 0;
         }
 
         .dropdown-products-grid {
