@@ -8,7 +8,7 @@ import TopBanner from './TopBanner';
 export default function Header() {
   const navigate = useNavigate();
   const { user, logout, isAuthenticated } = useAuth(); // ✅ ดึง user data จาก context
-  
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
 
@@ -22,8 +22,8 @@ export default function Header() {
   const getProfileLink = () => {
     if (!user) return '/login';
     console.log(user);
-    
-    switch(user.role_id) {
+
+    switch (user.role_id) {
       case 1: return '/profile/admin';
       case 2: return '/profile/seller';
       case 3: return '/profile/buyer';
@@ -33,8 +33,8 @@ export default function Header() {
 
   const getRoleName = () => {
     if (!user) return 'Guest';
-    
-    switch(user.role_id) {
+
+    switch (user.role_id) {
       case 1: return 'Admin';
       case 2: return 'Seller';
       case 3: return 'Buyer';
@@ -57,7 +57,7 @@ export default function Header() {
               </Link>
 
               {/* Hamburger Menu Button */}
-              <button 
+              <button
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                 className="md:hidden"
               >
@@ -92,13 +92,13 @@ export default function Header() {
 
               {/* Profile Dropdown */}
               <div className="relative hidden sm:block">
-                <button 
+                <button
                   onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
                   className="flex items-center gap-2 hover:opacity-80 cursor-pointer transition-opacity"
                 >
                   <FiUser size={24} />
                   <FiChevronDown size={16} />
-                  
+
                   {/* ✅ แสดงชื่อ user */}
                   {isAuthenticated && (
                     <span className="hidden lg:inline text-sm font-medium">
@@ -131,39 +131,6 @@ export default function Header() {
                         >
                           My Profile
                         </Link>
-
-                        {/* Admin Only */}
-                        {user.role_id === 1 && (
-                          <Link
-                            to="/profile/admin"
-                            className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            Admin Dashboard
-                          </Link>
-                        )}
-
-                        {/* Seller Only */}
-                        {user.role_id === 2 && (
-                          <Link
-                            to="/profile/seller"
-                            className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            My Products
-                          </Link>
-                        )}
-
-                        {/* Buyer Only */}
-                        {user.role_id === 3 && (
-                          <Link
-                            to="/profile/buyer"
-                            className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            My Orders
-                          </Link>
-                        )}
 
                         {/* Logout */}
                         <button
@@ -223,22 +190,22 @@ export default function Header() {
 
               {/* Mobile Navigation */}
               <nav className="flex flex-col gap-4">
-                <Link 
-                  to="/" 
+                <Link
+                  to="/"
                   className="hover:underline py-2 border-b"
                   onClick={() => setIsMenuOpen(false)}
                 >
                   Home
                 </Link>
-                <Link 
-                  to="/contact" 
+                <Link
+                  to="/contact"
                   className="hover:underline py-2 border-b"
                   onClick={() => setIsMenuOpen(false)}
                 >
                   Contact
                 </Link>
-                <Link 
-                  to="/about" 
+                <Link
+                  to="/about"
                   className="hover:underline py-2 border-b"
                   onClick={() => setIsMenuOpen(false)}
                 >
@@ -247,7 +214,7 @@ export default function Header() {
 
                 {isAuthenticated ? (
                   <>
-                    <Link 
+                    <Link
                       to={getProfileLink()}
                       className="hover:underline py-2 border-b"
                       onClick={() => setIsMenuOpen(false)}
@@ -267,15 +234,15 @@ export default function Header() {
                   </>
                 ) : (
                   <>
-                    <Link 
+                    <Link
                       to="/login"
                       className="hover:underline py-2 border-b"
                       onClick={() => setIsMenuOpen(false)}
                     >
                       Login
                     </Link>
-                    <Link 
-                      to="/signup" 
+                    <Link
+                      to="/signup"
                       className="hover:underline py-2 border-b"
                       onClick={() => setIsMenuOpen(false)}
                     >

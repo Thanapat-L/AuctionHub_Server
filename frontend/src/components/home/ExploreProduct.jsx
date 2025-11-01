@@ -223,7 +223,6 @@ export default function ExploreProduct() {
                   </div>
                 </div>
               </div>
-            </Link>
             );
           })}
         </div>
