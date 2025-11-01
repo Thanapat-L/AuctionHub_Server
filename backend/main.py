@@ -2,8 +2,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from Service.db_connection import run_sql
+<<<<<<< HEAD
 from Service.ProfileAdmin import ProfileAdminService
 from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
+=======
+from Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
+import Controller.CreateAccount.CreateAccountController as CreateAccount
+>>>>>>> 577c92ebbd6a7a5f825f8fd84cf14db45eebce31
 
 app = FastAPI()
 
