@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import sys
 from pathlib import Path
+from app.Controller.loginAccount.LoginAccountController import router as user_router
 
 sys.path.append(str(Path(__file__).parent.parent))
 from Service.db_connection import run_sql
@@ -17,55 +18,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-class UserLogin(BaseModel):
-    email: str
-    password: str
+app.include_router(user_router)
 
 @app.get("/")
 def root():
     return {"message": "API is running!"}
 
-@app.post("/api/users/login")
-async def login(user_login: UserLogin):
-    try:
-        print(f"🔐 Login: {user_login.email}")
-        
-        # ✅ SELECT password ด้วย
-        sql = f"SELECT user_id, user_email, role_id, user_name, address, password FROM users WHERE user_email = '{user_login.email}' LIMIT 1"
-        rows = run_sql(sql)
-        
-        print(f"📊 Result: {rows}")
-        
-        if not rows:
-            raise HTTPException(status_code=401, detail="Invalid email or password")
-        
-        user = rows[0]
-        
-        # ✅ ตอนนี้เช็คได้แล้ว
-        if user['password'] != user_login.password:
-            raise HTTPException(status_code=401, detail="Invalid email or password")
-        
-        print(f"✅ Login successful!")
-        
-        # ✅ ส่งกลับโดยไม่มี password
-        return {
-            "message": "Login successful!",
-            "user": {
-                "user_id": user['user_id'],
-                "email": user['user_email'],
-                "user_name": user['user_name'],
-                "address": user['address'],
-                "role_id": user['role_id']
-                # ❌ ไม่ส่ง password
-            },
-            "token": "dummy-jwt-token"
-        }
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"💥 Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
     
 @app.post("/query")
 def query(sql_request):

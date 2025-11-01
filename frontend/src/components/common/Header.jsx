@@ -72,6 +72,9 @@ export default function Header() {
               {!isAuthenticated && (
                 <Link to="/signup" className="hover:underline">Sign Up</Link>
               )}
+              {!isAuthenticated && (
+                <Link to="/login" className="hover:underline">Log In</Link>
+              )}
             </nav>
 
             {/* Search & Icons */}
