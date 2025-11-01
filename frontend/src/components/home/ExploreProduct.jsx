@@ -223,6 +223,7 @@ export default function ExploreProduct() {
                   </div>
                 </div>
               </div>
+            </Link>
             );
           })}
         </div>
@@ -386,6 +387,12 @@ export default function ExploreProduct() {
           gap: 1.5rem;
           overflow-x: auto;
           padding-bottom: 1rem;
+        }
+
+        .product-link {
+          text-decoration: none;
+          color: inherit;
+          display: block;
         }
 
         .product-card {
