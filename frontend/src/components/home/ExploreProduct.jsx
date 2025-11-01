@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FiHeart, FiEye, FiRefreshCw } from 'react-icons/fi';
 import auctionManager from '../../utils/auctionManager';
 
@@ -32,16 +33,26 @@ const generateMockProducts = (sessionNumber = 1) => {
       views: Math.floor(Math.random() * 800) + 100,
       likes: Math.floor(Math.random() * 150) + 20,
       category: ['Electronics', 'Jewelry', 'Collectibles', 'Event tickets', 'Memorabilia'][Math.floor(Math.random() * 5)],
-      auctionTimeLeft: auctionTimeLeft,
-      queuePosition: queuePosition,
-      completedAt: null,
-      sessionNumber: sessionNumber
+      // เพิ่มข้อมูลสำหรับหน้า auction detail
+      auctionId: `LuxOK-${900 + i}`,
+      listedBy: `seller${i}`,
+      description: `High-quality ${productNames[i % productNames.length]} in excellent condition. Perfect for collectors and enthusiasts.`,
+      condition: 'Used - excellent working condition with minor cosmetic wear.',
+      currentBid: Math.floor(Math.random() * 5000) + 1000,
+      totalBids: Math.floor(Math.random() * 20) + 1,
+      timeRemaining: {
+        days: Math.floor(Math.random() * 7) + 1,
+        hours: Math.floor(Math.random() * 24),
+        minutes: Math.floor(Math.random() * 60),
+        seconds: Math.floor(Math.random() * 60)
+      }
     });
   }
   return products;
 };
 
 export default function ExploreProduct() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [itemsPerRow, setItemsPerRow] = useState(5);
@@ -234,16 +245,27 @@ export default function ExploreProduct() {
     setShowDropdown(!showDropdown);
   };
 
-  // ฟังก์ชันแปลงเวลาเป็น format ที่อ่านได้
-  const formatTime = (seconds) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  // ฟังก์ชันสำหรับไปหน้า auction detail
+  const handleProductClick = (product) => {
+    if (product.status === 'active') {
+      // ส่งข้อมูลสินค้าผ่าน state
+      navigate(`/auction/${product.id}`, { state: { productData: product } });
+    }
   };
 
-  const formatAuctionTime = (seconds) => {
-    return `${String(seconds).padStart(2, '0')}s`;
+  // ฟังก์ชันสำหรับ action buttons
+  const handleHeartClick = (e, productId) => {
+    e.stopPropagation();
+    console.log('Added to wishlist:', productId);
+    // เพิ่มลงใน wishlist
+  };
+
+  const handleEyeClick = (e, product) => {
+    e.stopPropagation();
+    // Quick view หรือไปหน้า detail ทันที
+    if (product.status === 'active') {
+      navigate(`/auction/${product.id}`, { state: { productData: product } });
+    }
   };
 
   return (
@@ -295,12 +317,23 @@ export default function ExploreProduct() {
             const isActive = product.status === 'active';
             const isWaiting = product.status === 'waiting';
             const isSold = product.status === 'sold';
-            const isExpired = product.status === 'expired';
+            const isClickable = product.status === 'active';
             
             return (
-              <div key={product.id} className={`product-card ${isActive ? 'active' : ''} ${isWaiting ? 'waiting' : ''} ${isSold ? 'sold' : ''} ${isExpired ? 'expired' : ''}`}>
+              <div 
+                key={product.id} 
+                className={`product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''} ${isClickable ? 'clickable' : ''}`}
+                onClick={() => handleProductClick(product)}
+                style={{ cursor: isClickable ? 'pointer' : 'not-allowed' }}
+              >
                 <div className="product-image-container">
-                  <img src={product.image} alt={product.name} className="product-image" />
+                  {/* Placeholder for future image */}
+                  <div className="product-image-placeholder">
+                    <div className="image-icon">
+                      📷
+                    </div>
+                    <p className="image-text">Image Coming Soon</p>
+                  </div>
                   
                   {/* Status overlay */}
                   {isSold && <div className="status-overlay sold">SOLD</div>}
@@ -308,10 +341,18 @@ export default function ExploreProduct() {
                   
                   {/* Action buttons */}
                   <div className="product-actions">
-                    <button className="action-btn">
+                    <button 
+                      className="action-btn"
+                      onClick={(e) => handleHeartClick(e, product.id)}
+                      title="Add to wishlist"
+                    >
                       <FiHeart />
                     </button>
-                    <button className="action-btn">
+                    <button 
+                      className="action-btn"
+                      onClick={(e) => handleEyeClick(e, product)}
+                      title="View details"
+                    >
                       <FiEye />
                     </button>
                   </div>
@@ -341,6 +382,13 @@ export default function ExploreProduct() {
                   <div className="category-badge">
                     {product.category}
                   </div>
+
+                  {/* Click to view indicator for active items */}
+                  {isClickable && (
+                    <div className="click-indicator">
+                      Click to view auction
+                    </div>
+                  )}
                 </div>
 
                 <div className="product-info">
@@ -358,6 +406,11 @@ export default function ExploreProduct() {
                     {isSold && <span className="status-sold">✅ SOLD</span>}
                     {isExpired && <span className="status-expired">❌ EXPIRED</span>}
                   </div>
+                  
+                  {/* Current bid for active items */}
+                  {isClickable && (
+                    <p className="current-bid">Current: ${product.currentBid}</p>
+                  )}
                   
                   {/* Product stats */}
                   <div className="product-stats">
@@ -397,12 +450,25 @@ export default function ExploreProduct() {
                   const isActive = product.status === 'active';
                   const isWaiting = product.status === 'waiting';
                   const isSold = product.status === 'sold';
-                  const isExpired = product.status === 'expired';
+                  const isClickable = product.status === 'active';
                   
                   return (
-                    <div key={product.id} className={`dropdown-product-card ${product.status}`}>
+                    <div 
+                      key={product.id} 
+                      className={`dropdown-product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''} ${isClickable ? 'clickable' : ''}`}
+                      onClick={() => {
+                        if (isClickable) {
+                          setShowDropdown(false);
+                          handleProductClick(product);
+                        }
+                      }}
+                      style={{ cursor: isClickable ? 'pointer' : 'not-allowed' }}
+                    >
                       <div className="dropdown-product-image-container">
-                        <img src={product.image} alt={product.name} className="dropdown-product-image" />
+                        {/* Placeholder for future image */}
+                        <div className="dropdown-product-image-placeholder">
+                          <div className="image-icon">📷</div>
+                        </div>
                         
                         {/* Status overlay for all statuses */}
                         {isActive && <div className="status-overlay active-bid">🔴 ACTIVE BID</div>}
@@ -419,25 +485,9 @@ export default function ExploreProduct() {
                       <div className="dropdown-product-info">
                         <h4 className="dropdown-product-id">{product.id}</h4>
                         <p className="dropdown-product-name">{product.name}</p>
-                        <div className="dropdown-price-info">
-                          <p className="dropdown-start-price">Start: ${product.startPrice}</p>
-                          {(isActive || isSold) && (
-                            <p className="dropdown-current-bid">Current: ${product.currentBid}</p>
-                          )}
-                        </div>
-                        
-                        {/* Time info for active items */}
-                        {isActive && (
-                          <p className="dropdown-auction-time">
-                            ⏱️ {formatAuctionTime(product.auctionTimeLeft)}
-                          </p>
-                        )}
-                        
-                        {/* Queue position for waiting items */}
-                        {isWaiting && (
-                          <p className="dropdown-queue-position">
-                            Queue: #{product.queuePosition}
-                          </p>
+                        <p className="dropdown-product-price">Start at: ${product.startPrice}</p>
+                        {isClickable && (
+                          <p className="dropdown-current-bid">Current: ${product.currentBid}</p>
                         )}
                       </div>
                     </div>
@@ -539,16 +589,14 @@ export default function ExploreProduct() {
         }
 
         .nav-button:hover:not(.disabled) {
-          background: #e5e7eb;
-          color: #374151;
-          transform: scale(1.05);
+          background: #ef4444;
+          color: white;
+          transform: scale(1.1);
         }
 
         .nav-button.disabled {
-          opacity: 0.4;
+          opacity: 0.5;
           cursor: not-allowed;
-          background: #f9fafb;
-          color: #d1d5db;
         }
 
         .product-info {
@@ -556,48 +604,49 @@ export default function ExploreProduct() {
           align-items: center;
           gap: 0.5rem;
           margin-bottom: 2rem;
-          color: #6b7280;
           font-size: 0.9rem;
+          color: #6b7280;
         }
 
         .refresh-icon {
-          color: #ef4444;
+          font-size: 1rem;
         }
 
         .products-carousel {
-          overflow: hidden;
           margin-bottom: 3rem;
         }
 
         .products-grid {
           display: flex;
           gap: 1.5rem;
-          transition: transform 0.3s ease;
+          overflow-x: auto;
+          padding-bottom: 1rem;
         }
 
         .product-card {
           background: white;
           border-radius: 12px;
           overflow: hidden;
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-          transition: all 0.3s;
-          position: relative;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          transition: all 0.3s ease;
           flex: 0 0 280px;
           min-width: 280px;
+          position: relative;
         }
 
-        .product-card:hover {
-          transform: translateY(-4px);
-          box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1);
+        .product-card.clickable:hover {
+          transform: translateY(-8px);
+          box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
         }
 
         .product-card.expired {
-          opacity: 0.7;
+          opacity: 0.6;
           filter: grayscale(0.3);
         }
 
         .product-card.sold {
-          opacity: 0.8;
+          opacity: 0.7;
+          filter: grayscale(0.5);
         }
 
         .product-image-container {
@@ -610,17 +659,64 @@ export default function ExploreProduct() {
           width: 100%;
           height: 100%;
           object-fit: cover;
+          transition: transform 0.3s ease;
+        }
+
+        .product-image-placeholder {
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          transition: transform 0.3s ease;
+        }
+
+        .image-icon {
+          font-size: 2rem;
+          margin-bottom: 0.5rem;
+          opacity: 0.7;
+        }
+
+        .image-text {
+          font-size: 0.875rem;
+          color: #6b7280;
+          font-weight: 500;
+          margin: 0;
+        }
+
+        .dropdown-product-image-placeholder {
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .dropdown-product-image-placeholder .image-icon {
+          font-size: 1.5rem;
+          opacity: 0.7;
+        }
+
+        .product-card.clickable:hover .product-image {
+          transform: scale(1.05);
+        }
+
+        .product-card.clickable:hover .product-image-placeholder {
+          transform: scale(1.05);
         }
 
         .status-overlay {
           position: absolute;
-          top: 8px;
-          left: 8px;
-          padding: 4px 8px;
-          border-radius: 6px;
-          font-weight: 600;
-          font-size: 0.75rem;
-          color: white;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          padding: 1rem 2rem;
+          border-radius: 8px;
+          font-weight: 700;
+          font-size: 1.2rem;
           z-index: 10;
           backdrop-filter: blur(4px);
           border: 1px solid rgba(255, 255, 255, 0.2);
@@ -640,18 +736,13 @@ export default function ExploreProduct() {
         }
 
         .status-overlay.sold {
-          background: rgba(34, 197, 94, 0.85);
-          box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3);
+          background: rgba(239, 68, 68, 0.9);
+          color: white;
         }
 
         .status-overlay.expired {
-          background: rgba(107, 114, 128, 0.85);
-          box-shadow: 0 2px 8px rgba(107, 114, 128, 0.3);
-        }
-
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.7; }
+          background: rgba(107, 114, 128, 0.9);
+          color: white;
         }
 
         .product-actions {
@@ -661,6 +752,12 @@ export default function ExploreProduct() {
           display: flex;
           flex-direction: column;
           gap: 0.5rem;
+          opacity: 0;
+          transition: opacity 0.3s ease;
+        }
+
+        .product-card:hover .product-actions {
+          opacity: 1;
         }
 
         .action-btn {
@@ -673,12 +770,15 @@ export default function ExploreProduct() {
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          transition: all 0.2s;
+          color: #6b7280;
+          transition: all 0.2s ease;
+          backdrop-filter: blur(10px);
         }
 
         .action-btn:hover {
           background: white;
           transform: scale(1.1);
+          color: #ef4444;
         }
 
         .auction-countdown {
@@ -719,6 +819,24 @@ export default function ExploreProduct() {
           font-weight: 600;
         }
 
+        .click-indicator {
+          position: absolute;
+          bottom: 0.5rem;
+          right: 0.5rem;
+          background: rgba(0, 0, 0, 0.8);
+          color: white;
+          padding: 0.25rem 0.75rem;
+          border-radius: 6px;
+          font-size: 0.7rem;
+          font-weight: 600;
+          opacity: 0;
+          transition: opacity 0.3s ease;
+        }
+
+        .product-card.clickable:hover .click-indicator {
+          opacity: 1;
+        }
+
         .product-info {
           padding: 1rem;
         }
@@ -750,88 +868,14 @@ export default function ExploreProduct() {
           font-size: 1.1rem;
           font-weight: 700;
           color: #ef4444;
-          margin: 0.25rem 0 0 0;
+          margin: 0 0 0.25rem 0;
         }
 
-        .auction-status {
-          margin: 0.5rem 0;
-          padding: 0.25rem 0.5rem;
-          border-radius: 4px;
-          font-size: 0.8rem;
+        .current-bid {
+          font-size: 0.9rem;
           font-weight: 600;
-          text-align: center;
-        }
-
-        .status-active {
-          color: #ef4444;
-          background: rgba(239, 68, 68, 0.1);
-          animation: blink 1s infinite;
-        }
-
-        .status-waiting {
-          color: #f59e0b;
-          background: rgba(245, 158, 11, 0.1);
-        }
-
-        .status-sold {
-          color: #10b981;
-          background: rgba(16, 185, 129, 0.1);
-        }
-
-        .status-expired {
-          color: #ef4444;
-          background: rgba(239, 68, 68, 0.1);
-        }
-
-        .queue-position {
-          position: absolute;
-          top: 0.5rem;
-          left: 0.5rem;
-          background: rgba(245, 158, 11, 0.95);
-          color: white;
-          padding: 0.25rem 0.75rem;
-          border-radius: 12px;
-          font-weight: 600;
-          font-size: 0.8rem;
-        }
-
-        .product-card.waiting {
-          opacity: 0.8;
-          border: 2px dashed #f59e0b;
-        }
-
-        .product-card.expired {
-          opacity: 0.6;
-          filter: grayscale(0.5);
-        }
-
-        .next-up-indicator {
-          position: absolute;
-          top: 0.5rem;
-          right: 0.5rem;
-          background: rgba(16, 185, 129, 0.95);
-          color: white;
-          padding: 0.25rem 0.5rem;
-          border-radius: 8px;
-          font-weight: 600;
-          font-size: 0.7rem;
-          animation: pulse 2s infinite;
-        }
-
-        @keyframes pulse {
-          0%, 100% { 
-            transform: scale(1);
-            opacity: 1;
-          }
-          50% { 
-            transform: scale(1.05);
-            opacity: 0.8;
-          }
-        }
-
-        @keyframes blink {
-          0%, 50% { opacity: 1; }
-          51%, 100% { opacity: 0.5; }
+          color: #059669;
+          margin: 0 0 0.75rem 0;
         }
 
         .product-stats {
@@ -947,9 +991,19 @@ export default function ExploreProduct() {
           position: relative;
         }
 
-        .dropdown-product-card:hover {
+        .dropdown-product-card.clickable:hover {
           transform: translateY(-2px);
           box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .dropdown-product-card.expired {
+          opacity: 0.6;
+          filter: grayscale(0.3);
+        }
+
+        .dropdown-product-card.sold {
+          opacity: 0.7;
+          filter: grayscale(0.5);
         }
 
         .dropdown-product-image-container {
@@ -1011,41 +1065,17 @@ export default function ExploreProduct() {
           font-size: 0.875rem;
           font-weight: 700;
           color: #ef4444;
-          margin: 0;
+          margin: 0 0 0.25rem 0;
         }
 
-        .dropdown-auction-time {
+        .dropdown-current-bid {
           font-size: 0.8rem;
           font-weight: 600;
-          color: #ef4444;
-          margin: 0;
-          display: flex;
-          align-items: center;
-          gap: 0.25rem;
-        }
-
-        .dropdown-queue-position {
-          font-size: 0.8rem;
-          font-weight: 600;
-          color: #f59e0b;
+          color: #059669;
           margin: 0;
         }
 
         /* Responsive */
-        @media (max-width: 1200px) {
-          .product-card {
-            flex: 0 0 250px;
-            min-width: 250px;
-          }
-        }
-
-        @media (max-width: 900px) {
-          .product-card {
-            flex: 0 0 220px;
-            min-width: 220px;
-          }
-        }
-
         @media (max-width: 768px) {
           .explore-products-container {
             padding: 1rem;
