@@ -21,12 +21,13 @@ export default function Header() {
   // สร้าง profile link ตาม role
   const getProfileLink = () => {
     if (!user) return '/login';
+    console.log(user);
     
     switch(user.role_id) {
-      case '00001': return '/profile/admin';
-      case '00002': return '/profile/seller';
-      case '00003': return '/profile/buyer';
-      default: return '/user-dashboard';
+      case 1: return '/profile/admin';
+      case 2: return '/profile/seller';
+      case 3: return '/profile/buyer';
+      default: return '/';
     }
   };
 
@@ -34,9 +35,9 @@ export default function Header() {
     if (!user) return 'Guest';
     
     switch(user.role_id) {
-      case '00001': return 'Admin';
-      case '00002': return 'Seller';
-      case '00003': return 'Buyer';
+      case 1: return 'Admin';
+      case 2: return 'Seller';
+      case 3: return 'Buyer';
       default: return 'User';
     }
   };
@@ -132,9 +133,9 @@ export default function Header() {
                         </Link>
 
                         {/* Admin Only */}
-                        {user.role_id === '00001' && (
+                        {user.role_id === 1 && (
                           <Link
-                            to="/admin/dashboard"
+                            to="/profile/admin"
                             className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
                             onClick={() => setIsProfileDropdownOpen(false)}
                           >
@@ -143,9 +144,9 @@ export default function Header() {
                         )}
 
                         {/* Seller Only */}
-                        {user.role_id === '00002' && (
+                        {user.role_id === 2 && (
                           <Link
-                            to="/seller/products"
+                            to="/profile/seller"
                             className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
                             onClick={() => setIsProfileDropdownOpen(false)}
                           >
@@ -154,9 +155,9 @@ export default function Header() {
                         )}
 
                         {/* Buyer Only */}
-                        {user.role_id === '00003' && (
+                        {user.role_id === 3 && (
                           <Link
-                            to="/buyer/orders"
+                            to="/profile/buyer"
                             className="block px-4 py-2 hover:bg-gray-100 text-gray-800"
                             onClick={() => setIsProfileDropdownOpen(false)}
                           >

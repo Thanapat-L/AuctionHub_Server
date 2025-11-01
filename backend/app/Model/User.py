@@ -1,6 +1,15 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 
+class UserCreate(BaseModel):
+    user_name: str
+    user_email: EmailStr
+    password: str
+    address: str
+    first_name: str
+    last_name: str
+    role_id: int = 3  # Default role_id for regular users
+    
 class UserLogin(BaseModel):
     email: EmailStr
     password: str

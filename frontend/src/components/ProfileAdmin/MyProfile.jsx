@@ -13,9 +13,6 @@ export default function MyProfile() {
 
     useEffect(() => {
         if (user) {
-            console.log('User object from context:', user);  // ✅ Debug - ดู user object
-            console.log('user_email value:', user.user_email);
-            
             setFormData({
                 firstName: user.first_name || '',
                 lastName: user.last_name || '',
