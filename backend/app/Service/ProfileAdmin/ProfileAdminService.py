@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from Service.db_connection import get_supabase_client, run_sql
+from app.Service.db_connection import get_supabase_client, run_sql
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
