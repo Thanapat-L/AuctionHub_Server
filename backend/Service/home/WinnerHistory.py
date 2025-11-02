@@ -1,7 +1,10 @@
 from fastapi import APIRouter, HTTPException
 from typing import List, Dict, Any
 from Service.db_connection import run_sql
+from Service.db_connection import get_supabase_client
 
+
+supabase = get_supabase_client()
 router = APIRouter()  # will be registered in main.py
 
 SAMPLE_PLACEHOLDER = "https://via.placeholder.com/400x400?text=No+Image"

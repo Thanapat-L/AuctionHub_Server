@@ -5,8 +5,9 @@ from Service.db_connection import run_sql
 from Service.ProfileAdmin import ProfileAdminService
 from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
 from Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
-from Service.home import WinnerHistory  # add this import
+from Controller.Home import WinnerHistoryController,CategoriesController,ExploreProductController, ComingUpController
 import Controller.CreateAccount.CreateAccountController as CreateAccount
+
 
 app = FastAPI()
 
@@ -36,7 +37,10 @@ def query(sql_request: SQLRequest):
 
 # ✅ Register routers
 app.include_router(ProfileAdminService.router)
-app.include_router(WinnerHistory.router)
+app.include_router(WinnerHistoryController.router)
+app.include_router(CategoriesController.router)
+app.include_router(ExploreProductController.router)
+app.include_router(ComingUpController.router)
 app.include_router(login_router)  # ✅ เพิ่ม login endpoint
 
 if __name__ == "__main__":
