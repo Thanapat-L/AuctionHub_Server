@@ -174,7 +174,7 @@ export default function CompletedOrders() {
                       className="px-3 py-1 text-sm border rounded text-white bg-red-500 hover:bg-red-600"
                       onClick={() => handleReceive(o)}
                     >
-                      I Receive
+                      Receive
                     </button>
                   ) : (
                     <button

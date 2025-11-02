@@ -388,6 +388,12 @@ export default function ExploreProduct() {
           padding-bottom: 1rem;
         }
 
+        .product-link {
+          text-decoration: none;
+          color: inherit;
+          display: block;
+        }
+
         .product-card {
           background: white;
           border-radius: 12px;
