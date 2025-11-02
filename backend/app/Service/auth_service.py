@@ -1,3 +1,4 @@
+import os
 from supabase import create_client, Client
 import json
 import secrets
@@ -6,7 +7,11 @@ from app.Model.User import UserLogin, UserResponse, EditUserProfileRequest
 from fastapi import HTTPException, status 
 
 # อ่าน config
-with open('Config.json') as f:
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # app/Service/..
+print("BASE_DIR =", BASE_DIR)
+CONFIG_PATH = os.path.join(BASE_DIR, "Config.json")
+
+with open(CONFIG_PATH, 'r') as f:
     config = json.load(f)
 
 supabase: Client = create_client(config['SUPABASE_URL'], config['SUPABASE_KEY'])
