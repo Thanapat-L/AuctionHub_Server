@@ -59,3 +59,4 @@ def create_new_user(
     except Exception as e:
         print(f"Database error during user creation: {e}")
         return {"status": "error", "message": f"Database error: {e}"}
+# End of CreateAccountModel.py

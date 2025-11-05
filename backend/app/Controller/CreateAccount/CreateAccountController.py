@@ -53,3 +53,4 @@ async def register_user(request_body: SignUpRequest):
     except Exception as e:
         print(f"Controller Error during registration: {e}")
         raise HTTPException(status_code=500, detail="Internal server error during account creation.")
+# End of CreateAccountController.py
