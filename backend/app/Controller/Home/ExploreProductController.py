@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 from typing import List, Dict, Any
-from Model.Home.ExploreProductModel import get_explore_products
+from Service.Home.explore_product_service import get_explore_products
 
 router = APIRouter(prefix="/api/products/explore", tags=["home", "products"])
 

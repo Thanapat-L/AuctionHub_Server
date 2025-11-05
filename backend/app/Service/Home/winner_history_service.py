@@ -34,7 +34,7 @@ def get_recent_winners(limit: int = 20) -> List[Dict[str, Any]]:
             .limit(limit)
             .execute()
         )
-
+        
         rows = getattr(resp, "data", None) or []
         result = []
         for r in rows:

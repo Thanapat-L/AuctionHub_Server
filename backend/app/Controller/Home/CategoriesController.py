@@ -1,6 +1,11 @@
 from fastapi import APIRouter, HTTPException, Query
 from typing import List, Dict, Any, Optional
-from Model.Home.CategoriesModel import get_categories, get_products_by_category
+
+# Controller should be thin: import business logic from the service layer
+from app.Service.Home.categories_service import (
+    get_categories,
+    get_products_by_category,
+)
 
 router = APIRouter(prefix="/api/categories", tags=["home"])
 
@@ -25,7 +30,6 @@ def products_by_category(
     """
     GET /api/categories/{category}/products
       query params: ?limit=50&source=explore&onlyActive=true
-    Returns products mapped to the frontend fields used by Categories.jsx
     """
     try:
         data = get_products_by_category(category=category, limit=limit, source=source, onlyActive=onlyActive)
