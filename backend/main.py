@@ -1,11 +1,11 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from Service.db_connection import run_sql
-from Service.ProfileAdmin import ProfileAdminService
+from app.Service.db_connection import run_sql
+from app.Service.ProfileAdmin import ProfileAdminService
 from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
-from Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
-import Controller.CreateAccount.CreateAccountController as CreateAccount
+from app.Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
+from app.Controller.CreateAccount.CreateAccountController import router as create_account_router
 
 app = FastAPI()
 
@@ -36,6 +36,7 @@ def query(sql_request: SQLRequest):
 # ✅ Register routers
 app.include_router(ProfileAdminService.router)
 app.include_router(login_router)  # ✅ เพิ่ม login endpoint
+app.include_router(create_account_router)  # ✅ เพิ่ม create account endpoint
 
 if __name__ == "__main__":
     import uvicorn
