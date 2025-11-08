@@ -47,6 +47,7 @@ def create_new_user(
             "created_at": datetime.utcnow().isoformat(),
             "update_at": None,
             "deleted_at": None,
+            "verify_img": None
         }
 
         insert_response = supabase.table('users').insert(data_to_insert).execute()
