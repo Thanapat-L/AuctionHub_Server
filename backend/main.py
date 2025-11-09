@@ -6,12 +6,14 @@ from app.Service.ProfileAdmin import ProfileAdminService
 from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
 from app.Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
 from app.Controller.CreateAccount.CreateAccountController import router as create_account_router
+from app.Controller.ProfileSeller.MycredentialController import router as mycred_router
+
 
 app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # ✅ เพิ่ม port 3000
+    allow_origins=["http://localhost:5173", "http://localhost:8080"],  # ✅ เพิ่ม port 3000
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -37,7 +39,8 @@ def query(sql_request: SQLRequest):
 app.include_router(ProfileAdminService.router)
 app.include_router(login_router)  # ✅ เพิ่ม login endpoint
 app.include_router(create_account_router)  # ✅ เพิ่ม create account endpoint
+app.include_router(mycred_router)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=5000, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=8080, reload=True)

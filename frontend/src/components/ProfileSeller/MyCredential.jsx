@@ -1,6 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function MyCredential() {
+    const { user } = useAuth();
+    const [formData, setFormData] = useState({
+        firstName: '',
+        lastName: '',
+        user_email: '',
+        user_name: '',
+        address: '',
+        create_date: '',
+        verify_img: ''
+    }); 
+    
     const [passwordData, setPasswordData] = useState({
         currentPassword: '',
         newPassword: '',
@@ -13,6 +25,20 @@ export default function MyCredential() {
         confirm: false
     });
 
+    useEffect(() => {
+        if (user) {
+        setFormData({
+            firstName: user.first_name || '',
+            lastName: user.last_name || '',
+            user_email: user.user_email || '',
+            user_name: user.user_name || '',
+            address: user.address || '',
+            create_date: user.create_date || '',
+            verify_img: user.verify_img || ''
+        });
+        }
+    }, [user]);
+
     const handleChange = (e) => {
         setPasswordData({
             ...passwordData,
@@ -20,30 +46,46 @@ export default function MyCredential() {
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        
+
         if (passwordData.newPassword !== passwordData.confirmPassword) {
             alert('New password and confirm password do not match!');
             return;
         }
-
         if (passwordData.newPassword.length < 8) {
             alert('Password must be at least 8 characters long!');
             return;
         }
 
-        // API call to update password
-        console.log('Updating password');
-        alert('Password updated successfully!');
-        
-        // Reset form
-        setPasswordData({
-            currentPassword: '',
-            newPassword: '',
-            confirmPassword: ''
-        });
+        try {
+            console.log("Submitting password change:", passwordData);
+            console.log("User_id:", user.user_id);
+            const res = await fetch('http://localhost:8080/api/seller/password', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-User-Id': user.user_id ?? ''   // MUST be a real user_id
+            },
+            body: JSON.stringify({
+                current_password: passwordData.currentPassword,
+                new_password: passwordData.newPassword,
+                confirm_password: passwordData.confirmPassword,
+            }),
+            credentials: 'include',
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || data.message || 'Failed to update password');
+            alert('Password updated successfully!');
+            setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        } catch (err) {
+            console.error('Password update error:', err);
+            alert(err.message);
+        }
     };
+
+
 
     const togglePasswordVisibility = (field) => {
         setShowPasswords({
@@ -63,22 +105,27 @@ export default function MyCredential() {
                     <div className="space-y-3">
                         <div className="flex justify-between">
                             <span className="text-gray-600">Email:</span>
-                            <span className="font-medium">rimelll1@gmail.com</span>
+                            <span className="font-medium">{user.user_email}</span>
                         </div>
                         <div className="flex justify-between">
                             <span className="text-gray-600">Username:</span>
-                            <span className="font-medium">Seller01</span>
+                            <span className="font-medium">{user.user_name}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-gray-600">Account Type:</span>
-                            <span className="font-medium">Seller</span>
+                            <span className="text-gray-600">Member since:</span>
+                            <span className="font-medium">{new Date(user.create_date).toLocaleDateString('en-US', {
+                                month: 'long',
+                                year: 'numeric'
+                            })}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-gray-600">Member Since:</span>
-                            <span className="font-medium">January 2024</span>
+                            <span className="text-gray-600">Identity:</span>
+                            <span className="font-medium">{user.verify_img ? "✅ Verified" : "❌ Not Verified"}</span>
                         </div>
                     </div>
                 </div>
+
+                {/* Adding identity img */}
 
                 {/* Change Password Form */}
                 <form onSubmit={handleSubmit}>
