@@ -50,9 +50,11 @@ async def login(credentials: UserLogin):
             user_email=user['user_email'],  # แก้จาก email เป็น user_email
             user_name=user.get('user_name', ''),  # แก้จาก username เป็น user_name
             address=user.get('address', ''),
+            create_date=user.get('created_at', ''),
             first_name=user.get('first_name', ''),
             last_name=user.get('last_name', ''),
-            role_id=user['role_id']
+            role_id=user['role_id'],
+            verify_img=user.get('verify_img', '')
         )
         
         # Return LoginResponse
