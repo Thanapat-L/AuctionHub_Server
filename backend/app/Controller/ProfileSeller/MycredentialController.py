@@ -1,6 +1,7 @@
 import hashlib
+import base64
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, Header, status
+from fastapi import APIRouter, HTTPException, Header, status, UploadFile, File
 from app.Model.ProfileSeller.MyCredentialModel import PasswordChangeIn
 from app.Service.db_connection import get_supabase_client
 
@@ -33,7 +34,6 @@ def change_password(
 
     # 2) Verify current password
     if md5_hash(body.current_password) != current_hash:
-        print("Current password hash:", md5_hash(body.current_password))
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect",
@@ -53,3 +53,38 @@ def change_password(
         raise HTTPException(status_code=500, detail=str(upd.error))
 
     return {"ok": True, "message": "Password updated"}
+
+@router.put("/verify-image")
+async def upload_verify_image(
+    file: UploadFile = File(...),
+    user_id: str = Header(..., alias="X-User-Id"),
+):
+    """
+    Accepts an image and stores it in users.verify_img (BYTEA).
+    We send base64 in JSON; PostgREST decodes to BYTEA.
+    """
+    supabase = get_supabase_client()
+
+    # Basic validations
+    if file.content_type not in ("image/png", "image/jpeg"):
+        raise HTTPException(status_code=400, detail="Only PNG or JPG is allowed")
+
+    data = await file.read()
+    MAX = 2 * 1024 * 1024  # 2MB
+    if len(data) > MAX:
+        raise HTTPException(status_code=400, detail="File too large (max 2MB)")
+
+    # base64 encode for bytea via JSON
+    b64 = base64.b64encode(data).decode("utf-8")
+
+    upd = (
+        supabase.table("users")
+        .update({"verify_img": b64})
+        .eq("user_id", user_id)
+        .execute()
+    )
+
+    if getattr(upd, "error", None):
+        raise HTTPException(status_code=500, detail=str(upd.error))
+
+    return {"ok": True, "message": "Verify image uploaded"}
