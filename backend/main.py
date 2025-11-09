@@ -7,6 +7,8 @@ from app.Controller.loginAccount.LoginAccountController import router as login_r
 from app.Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
 from app.Controller.CreateAccount.CreateAccountController import router as create_account_router
 from app.Controller.ProfileSeller.MycredentialController import router as mycred_router
+from app.Controller.ProfileBuyer.MyProfileController import router as buyerprofile_router
+
 
 
 app = FastAPI()
@@ -40,6 +42,7 @@ app.include_router(ProfileAdminService.router)
 app.include_router(login_router)  # ✅ เพิ่ม login endpoint
 app.include_router(create_account_router)  # ✅ เพิ่ม create account endpoint
 app.include_router(mycred_router)
+app.include_router(buyerprofile_router)
 
 if __name__ == "__main__":
     import uvicorn
