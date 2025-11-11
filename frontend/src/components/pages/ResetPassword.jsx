@@ -4,10 +4,9 @@ import { useNavigate } from "react-router-dom";
 export default function ResetPassword() {
   const navigate = useNavigate();
   const [passwords, setPasswords] = useState({
+    email: "",
     newPassword: "",
     confirmNewPassword: "",
-    // You might also need a 'token' or 'verificationCode' state 
-    // if you have an intermediate verification step.
   });
 
   const handleChange = (e) => {
@@ -25,14 +24,18 @@ export default function ResetPassword() {
       return;
     }
     
+    if (!passwords.email) {
+      alert("Please enter your email address.");
+      return;
+    }
+    
     try {
       const resetData = {
-        password: passwords.newPassword,
-        // NOTE: You MUST include the token/identifier required by your backend
-        // For example: token: new URLSearchParams(window.location.search).get('token'),
+        email: passwords.email,
+        new_password: passwords.newPassword,
       };
 
-      const res = await fetch("http://localhost:5000/api/users/reset-password", {
+      const res = await fetch("http://localhost:8080/api/users/password/reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(resetData),
@@ -44,12 +47,12 @@ export default function ResetPassword() {
         alert("Your password has been successfully reset! You can now log in.");
         navigate("/login");
       } else {
-        alert(data.message || "Failed to reset password. The link may be expired.");
+        alert(data.detail || "Failed to reset password. Please check your email address.");
       }
 
     } catch (error) {
       console.error("Password reset error:", error);
-      alert("Something went wrong during the reset process. Please try again.");
+      alert("Something went wrong. Please check that the backend server is running on port 8080.");
     }
   };
 
@@ -62,6 +65,15 @@ export default function ResetPassword() {
         onSubmit={handlePasswordReset}
         className="flex flex-col gap-3 w-80 text-left"
       >
+        <input
+          type="email"
+          name="email"
+          placeholder="Email Address"
+          className="border-b border-gray-300 p-2 focus:outline-none focus:border-red-500"
+          value={passwords.email}
+          onChange={handleChange}
+          required
+        />
         <input
           type="password"
           name="newPassword"
@@ -85,11 +97,16 @@ export default function ResetPassword() {
         <div className="h-6"></div> 
 
         <button
-          type="button" // Change to type="button" since this is a navigation action
+          type="submit"
+          className="bg-red-600 text-white py-2 rounded-md hover:bg-red-700 transition duration-300 shadow-md mb-2"
+        >
+          Reset Password
+        </button>
+
+        <button
+          type="button"
           onClick={() => navigate("/login")}
-          // Using a color close to the image's button
-          className="bg-red-600 text-white py-2 rounded-md hover:bg-red-700 transition duration-300 shadow-md"
-          style={{ backgroundColor: '#D75F57' }} // Custom color to match the UI
+          className="bg-gray-500 text-white py-2 rounded-md hover:bg-gray-600 transition duration-300 shadow-md"
         >
           Back to login
         </button>

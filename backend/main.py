@@ -1,12 +1,21 @@
+import sys
+import os
+from pathlib import Path
+
+# Add backend directory to Python path
+backend_dir = Path(__file__).parent
+sys.path.insert(0, str(backend_dir))
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from app.Service.db_connection import run_sql
 from app.Service.ProfileAdmin import ProfileAdminService
-from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
-from app.Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
+from app.Controller.loginAccount.LoginAccountController import router as login_router
 from app.Controller.CreateAccount.CreateAccountController import router as create_account_router
 from app.Controller.ProfileSeller.MycredentialController import router as mycred_router
+from app.Controller.Passwordmanagement.ForgetPasswordController import router as forget_password_router
+from app.Controller.Passwordmanagement.ResetPasswordController import router as reset_password_router
 
 
 app = FastAPI()
@@ -37,10 +46,12 @@ def query(sql_request: SQLRequest):
 
 # ✅ Register routers
 app.include_router(ProfileAdminService.router)
-app.include_router(login_router)  # ✅ เพิ่ม login endpoint
-app.include_router(create_account_router)  # ✅ เพิ่ม create account endpoint
+app.include_router(login_router)
+app.include_router(create_account_router)
 app.include_router(mycred_router)
+app.include_router(forget_password_router)  # ✅ Password management
+app.include_router(reset_password_router)   # ✅ Password management
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8080, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8080, reload=True)
