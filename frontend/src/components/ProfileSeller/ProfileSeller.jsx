@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';   // ✅ get user from context
 import MyProfile from './MyProfile';
 import AddressBook from './AddressBook';
 import MyCredential from './MyCredential';
@@ -6,6 +7,7 @@ import AddProduct from './AddProduct';
 import ProductLists from './ProductLists';
 
 export default function ProfileSeller() {
+    const { user } = useAuth(); // { user_name, first_name, last_name, ... }
     const [activeComponent, setActiveComponent] = useState('myProfile');
 
     const renderComponent = () => {
@@ -25,19 +27,14 @@ export default function ProfileSeller() {
         }
     };
 
+    // Prefer "First Last" → user_name → fallback
+    const displayName =
+        (user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() : '') ||
+        user?.user_name ||
+        'Seller';
+
     return (
         <>
-
-            {/* Banner Section */}
-            {/* <div className="bg-blue-900 text-white py-3 px-4">
-                <div className="container mx-auto">
-                    <p className="text-sm">
-                        Summer Sale For All Swim Suits And Free Express Delivery - OFF 50%!
-                        <span className="font-bold ml-2 underline cursor-pointer">ShopNow</span>
-                    </p>
-                </div>
-            </div> */}
-
             {/* Breadcrumb */}
             <div className="container mx-auto px-4 py-4">
                 <div className="flex justify-between items-center">
@@ -45,7 +42,7 @@ export default function ProfileSeller() {
                         Home / <span className="text-black">My Account</span>
                     </p>
                     <p className="text-sm">
-                        Welcome! <span className="text-red-500">Seller01</span>
+                        Welcome! <span className="text-red-500">{displayName}</span>
                     </p>
                 </div>
             </div>
@@ -72,16 +69,17 @@ export default function ProfileSeller() {
                                         </button>
                                     </li>
                                     {/* <li>
-                                        <button
-                                            onClick={() => setActiveComponent('addressBook')}
-                                            className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'addressBook'
-                                                    ? 'text-red-500 bg-red-50'
-                                                    : 'text-gray-600 hover:text-red-500'
-                                                }`}
-                                        >
-                                            Address Book
-                                        </button>
-                                    </li> */}
+                    <button
+                      onClick={() => setActiveComponent('addressBook')}
+                      className={`w-full text-left px-4 py-2 rounded transition-colors ${
+                        activeComponent === 'addressBook'
+                          ? 'text-red-500 bg-red-50'
+                          : 'text-gray-600 hover:text-red-500'
+                      }`}
+                    >
+                      Address Book
+                    </button>
+                  </li> */}
                                     <li>
                                         <button
                                             onClick={() => setActiveComponent('myCredential')}
@@ -128,12 +126,9 @@ export default function ProfileSeller() {
                     </div>
 
                     {/* Content Area */}
-                    <div className="flex-1">
-                        {renderComponent()}
-                    </div>
+                    <div className="flex-1">{renderComponent()}</div>
                 </div>
             </div>
-
         </>
     );
 }
