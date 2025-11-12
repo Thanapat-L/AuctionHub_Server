@@ -29,14 +29,14 @@ export default function ProfileSeller() {
         <>
 
             {/* Banner Section */}
-            <div className="bg-blue-900 text-white py-3 px-4">
+            {/* <div className="bg-blue-900 text-white py-3 px-4">
                 <div className="container mx-auto">
                     <p className="text-sm">
                         Summer Sale For All Swim Suits And Free Express Delivery - OFF 50%!
                         <span className="font-bold ml-2 underline cursor-pointer">ShopNow</span>
                     </p>
                 </div>
-            </div>
+            </div> */}
 
             {/* Breadcrumb */}
             <div className="container mx-auto px-4 py-4">
@@ -71,7 +71,7 @@ export default function ProfileSeller() {
                                             My Profile
                                         </button>
                                     </li>
-                                    <li>
+                                    {/* <li>
                                         <button
                                             onClick={() => setActiveComponent('addressBook')}
                                             className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'addressBook'
@@ -81,7 +81,7 @@ export default function ProfileSeller() {
                                         >
                                             Address Book
                                         </button>
-                                    </li>
+                                    </li> */}
                                     <li>
                                         <button
                                             onClick={() => setActiveComponent('myCredential')}

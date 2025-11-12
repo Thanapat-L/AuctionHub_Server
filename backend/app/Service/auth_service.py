@@ -5,6 +5,7 @@ import secrets
 from typing import Optional, Dict
 from app.Model.User import UserLogin, UserResponse, EditUserProfileRequest
 from fastapi import HTTPException, status 
+import hashlib
 
 # อ่าน config
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # app/Service/..
@@ -17,6 +18,11 @@ with open(CONFIG_PATH, 'r') as f:
 supabase: Client = create_client(config['SUPABASE_URL'], config['SUPABASE_KEY'])
 
 class AuthService:
+
+    @staticmethod
+    def hash_password(password: str) -> str:
+        # MD5 hash
+        return hashlib.md5(password.encode('utf-8')).hexdigest()
     
     @staticmethod
     async def login_user(email: str, password: str) -> Optional[Dict]:
@@ -32,7 +38,8 @@ class AuthService:
         """
         try:
             # Query user จาก Supabase (ไม่ hash password)
-            response = supabase.table('users').select('*').eq('user_email', email).eq('password', password).execute()
+            hashed_password = AuthService.hash_password(password)
+            response = supabase.table('users').select('*').eq('user_email', email).eq('password', hashed_password).execute()
             
             # ตรวจสอบว่ามีข้อมูลหรือไม่
             if not response.data or len(response.data) == 0:
@@ -79,6 +86,9 @@ class AuthService:
             
             if user_data.address is not None:
                 update_data["address"] = user_data.address
+
+            if user_data.create_date is not None:
+                update_data["created_at"] = user_data.create_date
             
             # อัพเดทข้อมูลใน Supabase
             response = supabase.table("users").update(update_data).eq("user_id", user_data.user_id).execute()
@@ -97,9 +107,11 @@ class AuthService:
                 user_email=user["user_email"],
                 user_name=user["user_name"],
                 address=user.get("address", ""),
+                create_date=user.get("created_at", ""),
                 first_name=user.get("first_name", ""),
                 last_name=user.get("last_name", ""),
-                role_id=user["role_id"]
+                role_id=user["role_id"],
+                verify_img=user.get("verify_img", "")
             )
             
         except HTTPException:
