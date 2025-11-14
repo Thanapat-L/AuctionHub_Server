@@ -1,8 +1,9 @@
+// ...existing code...
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiHeart, FiEye, FiClock } from 'react-icons/fi';
+import { FiHeart, FiEye } from 'react-icons/fi';
+// ...existing code...
 
-// Mock data - จำลองข้อมูลสินค้า 60 ชิ้น
 const generateMockProducts = () => {
   const products = [];
   const productNames = ['Luxury Watch', 'Camera Pro', 'Teddy Bear', 'Action Figure', 'Vintage Item'];
@@ -18,7 +19,6 @@ const generateMockProducts = () => {
       status: i <= 45 ? 'active' : statuses[Math.floor(Math.random() * 3)], // 45 ชิ้นแรก active
       views: Math.floor(Math.random() * 500) + 50,
       likes: Math.floor(Math.random() * 100) + 10,
-      // เพิ่มข้อมูลสำหรับหน้า auction detail
       auctionId: `LuxOK-${800 + i}`,
       listedBy: `seller${i}`,
       category: ['Electronics', 'Jewelry', 'Collectibles', 'Event tickets', 'Memorabilia'][Math.floor(Math.random() * 5)],
@@ -40,46 +40,24 @@ const generateMockProducts = () => {
 export default function ComingUp() {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
-  const [countdown, setCountdown] = useState(3600); // 1 ชั่วโมง = 3600 วินาที
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [showAllProducts, setShowAllProducts] = useState(false);
+  // removed countdown + refreshKey + view-all state
   const [itemsPerRow, setItemsPerRow] = useState(5); // จำนวนสินค้าต่อแถว
   const [currentSlide, setCurrentSlide] = useState(0); // สำหรับ carousel
-  const [showDropdown, setShowDropdown] = useState(false); // สำหรับ dropdown
 
-  // สร้างข้อมูลสินค้าเมื่อ component mount หรือ refresh
+  // สร้างข้อมูลสินค้าเมื่อ component mount
   useEffect(() => {
     const newProducts = generateMockProducts();
     // เรียงลำดับตามเวลาคงเหลือ (น้อยสุดไว้ซ้าย)
     newProducts.sort((a, b) => {
-      // สินค้าที่หมดเวลาหรือขายแล้วไว้ท้าย
       if (a.status !== 'active' && b.status === 'active') return 1;
       if (a.status === 'active' && b.status !== 'active') return -1;
       if (a.status !== 'active' && b.status !== 'active') return 0;
-      
-      // เรียงตามเวลาคงเหลือ (น้อยไปมาก)
       return a.timeLeft - b.timeLeft;
     });
     setProducts(newProducts);
-  }, [refreshKey]);
+  }, []); // no refreshKey
 
-  // Countdown timer สำหรับรีเฟรชหน้า
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          // รีเฟรชข้อมูลและรีเซ็ตเวลา
-          setRefreshKey(key => key + 1);
-          return 3600; // รีเซ็ตเป็น 1 ชั่วโมง
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  // อัพเดตเวลาคงเหลือของแต่ละสินค้า
+  // อัพเดตเวลาคงเหลือของแต่ละสินค้า (keep per-product countdowns)
   useEffect(() => {
     const timer = setInterval(() => {
       setProducts(prevProducts => {
@@ -88,18 +66,12 @@ export default function ComingUp() {
           timeLeft: Math.max(0, product.timeLeft - 1),
           status: product.timeLeft <= 1 && product.status === 'active' ? 'expired' : product.status
         }));
-        
-        // เรียงลำดับใหม่ทุกครั้งที่อัพเดต
         updatedProducts.sort((a, b) => {
-          // สินค้าที่หมดเวลาหรือขายแล้วไว้ท้าย
           if (a.status !== 'active' && b.status === 'active') return 1;
           if (a.status === 'active' && b.status !== 'active') return -1;
           if (a.status !== 'active' && b.status !== 'active') return 0;
-          
-          // เรียงตามเวลาคงเหลือ (น้อยไปมาก)
           return a.timeLeft - b.timeLeft;
         });
-        
         return updatedProducts;
       });
     }, 1000);
@@ -129,9 +101,8 @@ export default function ComingUp() {
     return () => window.removeEventListener('resize', updateItemsPerRow);
   }, []);
 
-  // กำหนดจำนวนสินค้าที่จะแสดง - แสดงแค่แถวเดียว
+  // Show all products (no single-row carousel slicing)
   const visibleProducts = products.slice(currentSlide, currentSlide + itemsPerRow);
-  
   const maxSlide = Math.max(0, products.length - itemsPerRow);
 
   const handlePrevSlide = () => {
@@ -142,14 +113,9 @@ export default function ComingUp() {
     setCurrentSlide(prev => Math.min(maxSlide, prev + 1));
   };
 
-  const handleViewAllClick = () => {
-    setShowDropdown(!showDropdown);
-  };
-
   // ฟังก์ชันสำหรับไปหน้า auction detail
   const handleProductClick = (product) => {
     if (product.status === 'active') {
-      // ส่งข้อมูลสินค้าผ่าน state
       navigate(`/auction/${product.id}`, { state: { productData: product } });
     }
   };
@@ -158,12 +124,10 @@ export default function ComingUp() {
   const handleHeartClick = (e, productId) => {
     e.stopPropagation();
     console.log('Added to wishlist:', productId);
-    // เพิ่มลงใน wishlist
   };
 
   const handleEyeClick = (e, product) => {
     e.stopPropagation();
-    // Quick view หรือไปหน้า detail ทันที
     if (product.status === 'active') {
       navigate(`/auction/${product.id}`, { state: { productData: product } });
     }
@@ -182,18 +146,9 @@ export default function ComingUp() {
     return { days: '00', hours: String(hours).padStart(2, '0'), minutes: String(minutes).padStart(2, '0'), seconds: String(secs).padStart(2, '0') };
   };
 
-  const formatCountdown = (seconds) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
-
-  const nextRefreshTime = formatTime(countdown);
-
   return (
     <div className="upcoming-products-container">
-      {/* Header with countdown */}
+      {/* Header (countdown removed) */}
       <div className="header-section">
         <div className="header-left">
           <div className="today-badge">Today's</div>
@@ -218,29 +173,9 @@ export default function ComingUp() {
         </div>
       </div>
 
-      {/* Centered Countdown */}
-      <div className="countdown-display">
-        <div className="time-labels">
-          <span>Hours</span>
-          <span>Minutes</span>
-          <span>Seconds</span>
-        </div>
-        <div className="time-values">
-          <span className="time-unit">{nextRefreshTime.hours}</span>
-          <span className="separator">:</span>
-          <span className="time-unit">{nextRefreshTime.minutes}</span>
-          <span className="separator">:</span>
-          <span className="time-unit">{nextRefreshTime.seconds}</span>
-        </div>
-      </div>
+      {/* Removed centered countdown and auto-refresh info */}
 
-      {/* Auto-refresh info */}
-      <div className="refresh-info">
-        <FiClock className="clock-icon" />
-        <span>Next refresh in: {formatCountdown(countdown)} | Showing {currentSlide + 1}-{Math.min(currentSlide + itemsPerRow, products.length)} of {products.length} items</span>
-      </div>
-
-      {/* Products Carousel - Single Row */}
+      {/* Products Grid (show all) */}
       <div className="products-carousel">
         <div className="products-grid">
           {visibleProducts.map((product) => {
@@ -257,19 +192,14 @@ export default function ComingUp() {
                 style={{ cursor: isClickable ? 'pointer' : 'not-allowed' }}
               >
                 <div className="product-image-container">
-                  {/* Placeholder for future image */}
                   <div className="product-image-placeholder">
-                    <div className="image-icon">
-                      📷
-                    </div>
+                    <div className="image-icon">📷</div>
                     <p className="image-text">Image Coming Soon</p>
                   </div>
                   
-                  {/* Status overlay */}
                   {isSold && <div className="status-overlay sold">SOLD</div>}
                   {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
                   
-                  {/* Action buttons */}
                   <div className="product-actions">
                     <button 
                       className="action-btn"
@@ -287,18 +217,14 @@ export default function ComingUp() {
                     </button>
                   </div>
 
-                  {/* Countdown for active products */}
                   {!isExpired && !isSold && (
                     <div className="product-countdown">
                       <span className="time">{timeLeft.hours}h {timeLeft.minutes}m {timeLeft.seconds}s</span>
                     </div>
                   )}
 
-                  {/* Click to view indicator for active items */}
                   {isClickable && (
-                    <div className="click-indicator">
-                      Click to bid now
-                    </div>
+                    <div className="click-indicator">Click to bid now</div>
                   )}
                 </div>
 
@@ -307,19 +233,11 @@ export default function ComingUp() {
                   <p className="product-name">{product.name}</p>
                   <p className="product-price">Start at: ${product.startPrice}</p>
                   
-                  {/* Current bid for active items */}
-                  {isClickable && (
-                    <p className="current-bid">Current: ${product.currentBid}</p>
-                  )}
+                  {isClickable && <p className="current-bid">Current: ${product.currentBid}</p>}
                   
-                  {/* Product stats */}
                   <div className="product-stats">
-                    <span className="stat">
-                      <FiEye size={14} /> {product.views}
-                    </span>
-                    <span className="stat">
-                      <FiHeart size={14} /> {product.likes}
-                    </span>
+                    <span className="stat"><FiEye size={14} /> {product.views}</span>
+                    <span className="stat"><FiHeart size={14} /> {product.likes}</span>
                   </div>
                 </div>
               </div>
@@ -328,77 +246,7 @@ export default function ComingUp() {
         </div>
       </div>
 
-      {/* View All Button with Dropdown */}
-      <div className="view-all-container">
-        <button className="view-all-button" onClick={handleViewAllClick}>
-          View All Upcoming
-          <span className="product-count">({products.length} items)</span>
-        </button>
-        
-        {/* Dropdown showing all products */}
-        {showDropdown && (
-          <div className="dropdown-overlay" onClick={() => setShowDropdown(false)}>
-            <div className="dropdown-content" onClick={(e) => e.stopPropagation()}>
-              <div className="dropdown-header">
-                <h3>All Upcoming Products ({products.length} items)</h3>
-                <button className="close-button" onClick={() => setShowDropdown(false)}>
-                  ×
-                </button>
-              </div>
-              
-              <div className="dropdown-products-grid">
-                {products.map((product) => {
-                  const timeLeft = formatTime(product.timeLeft);
-                  const isExpired = product.status === 'expired' || product.timeLeft <= 0;
-                  const isSold = product.status === 'sold';
-                  const isClickable = product.status === 'active';
-                  
-                  return (
-                    <div 
-                      key={product.id} 
-                      className={`dropdown-product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''} ${isClickable ? 'clickable' : ''}`}
-                      onClick={() => {
-                        if (isClickable) {
-                          setShowDropdown(false);
-                          handleProductClick(product);
-                        }
-                      }}
-                      style={{ cursor: isClickable ? 'pointer' : 'not-allowed' }}
-                    >
-                      <div className="dropdown-product-image-container">
-                        {/* Placeholder for future image */}
-                        <div className="dropdown-product-image-placeholder">
-                          <div className="image-icon">📷</div>
-                        </div>
-                        
-                        {/* Status overlay */}
-                        {isSold && <div className="status-overlay sold">SOLD</div>}
-                        {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
-                        
-                        {/* Countdown for active products */}
-                        {!isExpired && !isSold && (
-                          <div className="dropdown-product-countdown">
-                            <span className="time">{timeLeft.hours}h {timeLeft.minutes}m</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="dropdown-product-info">
-                        <h4 className="dropdown-product-id">{product.id}</h4>
-                        <p className="dropdown-product-name">{product.name}</p>
-                        <p className="dropdown-product-price">Start at: ${product.startPrice}</p>
-                        {isClickable && (
-                          <p className="dropdown-current-bid">Current: ${product.currentBid}</p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      {/* View All button + dropdown removed */}
 
       <style jsx>{`
         .upcoming-products-container {
