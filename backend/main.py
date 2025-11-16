@@ -9,7 +9,7 @@ from app.Controller.CreateAccount.CreateAccountController import router as creat
 from app.Controller.ProfileSeller.MycredentialController import router as mycred_router
 from app.Controller.ProfileSeller.AddproductController import router as product_router
 from app.Controller.ProfileSeller.ProductListController import router as product_list_router
-
+from app.Controller.Bidding.BiddingController import router as bidding_router
 
 
 app = FastAPI()
@@ -45,6 +45,7 @@ app.include_router(create_account_router)  # ✅ เพิ่ม create account 
 app.include_router(mycred_router)
 app.include_router(product_router)
 app.include_router(product_list_router)
+app.include_router(bidding_router)
 
 if __name__ == "__main__":
     import uvicorn
