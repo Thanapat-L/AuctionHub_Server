@@ -4,11 +4,12 @@ from pydantic import BaseModel
 from app.Service.db_connection import run_sql
 from app.Service.ProfileAdmin import ProfileAdminService
 from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
-from app.Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
 from app.Controller.CreateAccount.CreateAccountController import router as create_account_router
 from app.Controller.ProfileSeller.MycredentialController import router as mycred_router
 from app.Controller.ProfileSeller.AddproductController import router as product_router
 from app.Controller.ProfileSeller.ProductListController import router as product_list_router
+from app.Controller.Bidding.BiddingController import router as bidding_router
+from app.Controller.Product.ProductController import router as product_router
 
 
 
@@ -45,6 +46,8 @@ app.include_router(create_account_router)  # ✅ เพิ่ม create account 
 app.include_router(mycred_router)
 app.include_router(product_router)
 app.include_router(product_list_router)
+app.include_router(bidding_router)
+app.include_router(product_router)
 
 if __name__ == "__main__":
     import uvicorn

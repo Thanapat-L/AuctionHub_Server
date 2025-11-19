@@ -1,544 +1,306 @@
-import { useState, useEffect } from 'react';
-import { FiClock, FiEye, FiHeart, FiCamera, FiTruck, FiRefreshCw } from 'react-icons/fi';
-import RelatedItems from './RelatedItems';
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import Swal from "sweetalert2";
 
-export default function Bidding({ productId }) {
+const API = "http://localhost:8080";
+const MIN_INCREMENT = 500;
+const TEMP_USER_ID = "ce729402-fcac-4c62-868d-3d04800c5db7";
+
+// ----------------------------------------
+// Decode Supabase bytea image
+// ----------------------------------------
+function decodeImage(hex) {
+  try {
+    if (!hex || !hex.startsWith("\\x")) return null;
+    const buffer = Buffer.from(hex.replace("\\x", ""), "hex");
+    return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+export default function Bidding() {
+  const { productId } = useParams();
+  const navigate = useNavigate();
+
   const [product, setProduct] = useState(null);
-  const [currentBid, setCurrentBid] = useState(0);
-  const [bidAmount, setBidAmount] = useState('');
-  const [timeRemaining, setTimeRemaining] = useState(0);
+  const [imageURL, setImageURL] = useState(null);
+
+  const [highestBid, setHighestBid] = useState(0);
   const [totalBids, setTotalBids] = useState(0);
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+
+  const [bidAmount, setBidAmount] = useState(0);
+
+  const [time, setTime] = useState({ hr: "00", min: "00", sec: "00", ms: "00" });
+  const [canBid, setCanBid] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [auctionEnded, setAuctionEnded] = useState(false);
 
-  // Mock data for the Leica camera from the image
-  useEffect(() => {
-    // Simulate loading product data
-    setTimeout(() => {
-      setProduct({
-        id: 'V-Lux 20',
-        name: 'Leica V-Lux 20',
-        auctionId: 'RE19/25-903',
-        description: 'Leica V-Lux 20 digital camera featuring a 12.1MP CCD sensor, 12x optical zoom (35-300 mm) and built-in GPS. Compact and versatile digital camera.',
-        condition: 'Used - seller\'s working condition with minor cosmetic wear.',
-        startDate: 'October 1 2025, 8:00 PM (GMT+6)',
-        images: [
-          'https://picsum.photos/400/300?random=1',
-          'https://picsum.photos/400/300?random=2',
-          'https://picsum.photos/400/300?random=3',
-          'https://picsum.photos/400/300?random=4'
-        ],
-        category: 'Electronics',
-        brand: 'Leica'
-      });
-      setCurrentBid(50030.00);
-      setBidAmount('52000');
-      setTimeRemaining(44 * 60 + 25); // 44 minutes 25 seconds
-      setTotalBids(8);
+  const countdownColor = canBid ? "bg-red-500" : "bg-yellow-500";
+
+  // ============================================================
+  // LOAD PRODUCT
+  // ============================================================
+  async function loadProduct() {
+    try {
+      const res = await fetch(`${API}/bids/product/${productId}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+
+      setProduct(data);
+
+      if (data.product_img) {
+        setImageURL(decodeImage(data.product_img));
+      }
+
+      setHighestBid(parseFloat(data.start_price));
+      setBidAmount(parseFloat(data.start_price) + MIN_INCREMENT);
+
+      setupCountdown(data.start_time, data.end_time, data.virtual_now);
+    } catch (err) {
+      Swal.fire("Error", err.message, "error");
+    } finally {
       setLoading(false);
-    }, 1000);
-  }, [productId]);
-
-  // Countdown timer
-  useEffect(() => {
-    if (timeRemaining > 0) {
-      const timer = setInterval(() => {
-        setTimeRemaining(prev => Math.max(0, prev - 1));
-      }, 1000);
-      return () => clearInterval(timer);
     }
-  }, [timeRemaining]);
-
-  const formatTime = (seconds) => {
-    const minutes = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${minutes}:${String(secs).padStart(2, '0')}`;
-  };
-
-  const handleBidSubmit = () => {
-    if (bidAmount && parseFloat(bidAmount) > currentBid) {
-      // Handle bid submission logic here
-      console.log(`Placing bid: $${bidAmount}`);
-      // In real app: call API to place bid
-    }
-  };
-
-  const handleReleaseItem = () => {
-    // Feature: Release Item - your main responsibility
-    console.log('Releasing item:', product?.id);
-    // This is where you'll implement the release item functionality
-    alert('Release Item feature - To be implemented');
-  };
-
-  if (loading) {
-    return (
-      <div className="bidding-container loading">
-        <div className="loading-spinner">
-          <FiRefreshCw className="spin" size={48} />
-          <p>Loading auction details...</p>
-        </div>
-      </div>
-    );
   }
 
-  return (
-    <div className="bidding-container">
-      {/* Header */}
-      <div className="bidding-header">
-        <div className="breadcrumb">
-          <span>Account</span> / <span>Cameras</span> / <span>Leica</span>
-        </div>
-      </div>
+  // ============================================================
+  // LOAD BIDS — REAL TIME
+  // ============================================================
+  async function loadBids() {
+    if (!product) return;
 
-      <div className="bidding-content">
-        {/* Left Side - Product Images */}
-        <div className="product-images">
-          <div className="main-image">
-            <img 
-              src={product?.images[selectedImageIndex]} 
-              alt={product?.name}
-              className="main-product-image"
-            />
-          </div>
-          
-          <div className="thumbnail-images">
-            {product?.images.map((image, index) => (
-              <div 
-                key={index}
-                className={`thumbnail ${index === selectedImageIndex ? 'active' : ''}`}
-                onClick={() => setSelectedImageIndex(index)}
-              >
-                <img src={image} alt={`${product?.name} ${index + 1}`} />
+    try {
+      // GET HIGHEST BID
+      const highest = await fetch(`${API}/bids/product/${productId}/highest`);
+      const highestData = await highest.json();
+
+      let newHighest = parseFloat(highestData.highest_bid);
+      if (isNaN(newHighest)) newHighest = parseFloat(product.start_price);
+
+      setHighestBid(newHighest);
+
+      // GET TOTAL BIDS
+      const all = await fetch(`${API}/bids/product/${productId}/bids`);
+      const allData = await all.json();
+      setTotalBids(allData.total_bids || 0);
+
+      // Update next minimum bid
+      setBidAmount((newHighest + MIN_INCREMENT).toFixed(2));
+
+    } catch (err) {
+      console.log("Load bids error:", err);
+    }
+  }
+
+  // ============================================================
+  // COUNTDOWN ENGINE
+  // ============================================================
+  function setupCountdown(startTime, endTime, virtualNowStr) {
+    if (!startTime || !endTime || !virtualNowStr) return;
+
+    const start = new Date(startTime).getTime();
+    const end = new Date(endTime).getTime();
+    let virtualNow = new Date(virtualNowStr).getTime();
+
+    const timer = setInterval(() => {
+      virtualNow += 100;
+
+      // BEFORE START → NOT AVAILABLE
+      if (virtualNow < start) {
+        const diff = start - virtualNow;
+        updateTimer(diff);
+        setCanBid(false);
+      }
+
+      // AFTER END → FINISH
+      else if (virtualNow >= end) {
+        updateTimer(0);
+        setCanBid(false);
+        clearInterval(timer);
+        setAuctionEnded(true);
+      }
+
+      // DURING AUCTION
+      else {
+        const diff = end - virtualNow;
+        updateTimer(diff);
+        setCanBid(true);
+      }
+    }, 100);
+  }
+
+  function updateTimer(diff) {
+    const hr = String(Math.floor(diff / 3600000)).padStart(2, "0");
+    const min = String(Math.floor((diff / 60000) % 60)).padStart(2, "0");
+    const sec = String(Math.floor((diff / 1000) % 60)).padStart(2, "0");
+    const ms = String(Math.floor((diff % 1000) / 10)).padStart(2, "0");
+
+    setTime({ hr, min, sec, ms });
+  }
+
+  // ============================================================
+  // SUBMIT BID
+  // ============================================================
+  async function submitBid() {
+    if (!canBid) {
+      return Swal.fire("Not Available", "This item is not available right now.", "warning");
+    }
+
+    if (!bidAmount || parseFloat(bidAmount) <= highestBid) {
+      return Swal.fire("Bid too low", `Bid must be > ฿${highestBid}`, "error");
+    }
+
+    try {
+      const res = await fetch(`${API}/bids/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          product_id: productId,
+          bidder_id: TEMP_USER_ID,
+          bid_amount: parseFloat(bidAmount),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+
+      Swal.fire("Success", "Bid submitted!", "success");
+      await loadBids();
+
+    } catch (err) {
+      Swal.fire("Bid Failed", err.message, "error");
+    }
+  }
+
+  // ============================================================
+  // WINNER POPUP
+  // ============================================================
+  useEffect(() => {
+    if (!auctionEnded) return;
+
+    async function checkWinner() {
+      const res = await fetch(`${API}/bids/product/${productId}/highest`);
+      const data = await res.json();
+
+      const winnerId = data?.data?.bidder_id;
+
+      if (!winnerId) {
+        Swal.fire("Auction ended", "No winning bid for this item.", "info");
+        return;
+      }
+
+      if (winnerId === TEMP_USER_ID) {
+        Swal.fire("🎉 Congratulations!", "You won this auction!", "success").then(() => {
+          navigate("/payment/" + productId);
+        });
+      } else {
+        Swal.fire("Auction ended", "You did not win this item.", "info");
+      }
+    }
+
+    checkWinner();
+  }, [auctionEnded]);
+
+  // ============================================================
+  // AUTO REFRESH BIDS EVERY 1 SEC
+  // ============================================================
+  useEffect(() => {
+    const interval = setInterval(loadBids, 1000);
+    return () => clearInterval(interval);
+  }, [product]);
+
+  // ============================================================
+  // INITIAL LOAD
+  // ============================================================
+  useEffect(() => { loadProduct(); }, []);
+
+  if (loading || !product) return <p className="text-center p-10">Loading...</p>;
+
+  const showStartsAt = totalBids === 0;
+
+  // ============================================================
+  // RENDER UI
+  // ============================================================
+  return (
+    <div className="p-8 max-w-5xl mx-auto">
+      <h1 className="text-3xl font-bold mb-2">{product.product_name}</h1>
+      <p className="text-gray-600 mb-4">Bidding ID: <span className="font-mono">{product.product_id}</span></p>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+
+        {/* IMAGE */}
+        <div className="border rounded-xl p-6 bg-gray-50 flex items-center justify-center">
+          {imageURL ? (
+            <img src={imageURL} alt="" className="max-w-full max-h-80 object-cover rounded-lg" />
+          ) : (
+            <p className="text-gray-500">Main Product Image (Coming Soon)</p>
+          )}
+        </div>
+
+        {/* BIDDING PANEL */}
+        <div className="border rounded-xl p-6 bg-white shadow-sm">
+
+          <p className="text-sm">
+            {showStartsAt ? "Starts at" : "Current Bid"}
+          </p>
+
+          <h2 className={`text-3xl font-bold mb-3 ${showStartsAt ? "text-black" : "text-red-500"}`}>
+            ฿{highestBid.toLocaleString()}
+          </h2>
+
+          <p className="text-sm">Total Bids</p>
+          <h3 className="text-xl font-semibold mb-4">{totalBids}</h3>
+
+          {/* TIME */}
+          <p className="text-sm font-medium mb-1">Time Remaining</p>
+          <div className="flex items-center gap-3 mb-4">
+            {[time.hr, time.min, time.sec, time.ms].map((v, i) => (
+              <div key={i}
+                className={`w-16 h-16 ${countdownColor} text-white rounded-full flex items-center justify-center text-xl font-bold`}>
+                {v}
               </div>
             ))}
           </div>
-        </div>
 
-        {/* Right Side - Auction Details */}
-        <div className="auction-details">
-          <h1 className="product-title">{product?.name}</h1>
-          <p className="auction-id">Auction ID: {product?.auctionId}</p>
-          <p className="start-date">Starts on: {product?.startDate}</p>
+          {/* BID INPUT */}
+          <p className="text-sm font-semibold mb-2">Your Bid Amount</p>
 
-          {/* Description */}
-          <div className="description-section">
-            <h3>Description:</h3>
-            <p>{product?.description}</p>
-          </div>
+          <div className="flex items-center gap-3 mb-1">
+            <input
+              type="number"
+              className="w-full p-3 border rounded-lg"
+              value={bidAmount}
+              onChange={(e) => setBidAmount(Number(e.target.value))}
+              disabled={!canBid}
+            />
 
-          {/* Condition */}
-          <div className="condition-section">
-            <h3>Condition:</h3>
-            <p>{product?.condition}</p>
-          </div>
-
-          {/* Current Bid & Total Bids */}
-          <div className="bid-info">
-            <div className="current-bid">
-              <span className="label">Current Bid</span>
-              <span className="amount">${currentBid.toLocaleString()}</span>
-            </div>
-            <div className="total-bids">
-              <span className="label">Total Bids</span>
-              <span className="count">{totalBids}</span>
-            </div>
-          </div>
-
-          {/* Time Remaining */}
-          <div className="time-remaining">
-            <FiClock className="clock-icon" />
-            <span className="time">{formatTime(timeRemaining)}</span>
-            <span className="label">Time Remaining</span>
-          </div>
-
-          {/* Bid Input */}
-          <div className="bid-section">
-            <div className="bid-input-group">
-              <span className="currency">$</span>
-              <input
-                type="number"
-                value={bidAmount}
-                onChange={(e) => setBidAmount(e.target.value)}
-                placeholder="Your Bid Amount"
-                className="bid-input"
-                min={currentBid + 1}
-              />
-            </div>
-            <span className="minimum-bid">Minimum bid amount ฿ 100.00</span>
-
-            <button 
-              className="place-bid-btn"
-              onClick={handleBidSubmit}
-              disabled={!bidAmount || parseFloat(bidAmount) <= currentBid}
+            <button
+              onClick={() => setBidAmount(prev => Number(prev) + MIN_INCREMENT)}
+              disabled={!canBid}
+              className={`px-4 py-2 rounded-lg text-lg font-bold ${canBid ? "bg-black text-white" : "bg-gray-300 text-gray-500"
+                }`}
             >
-              Place Bid - {bidAmount ? `$${parseInt(bidAmount).toLocaleString()}` : '$0'}
-            </button>
-
-            {/* Release Item Button - Your Main Feature */}
-            <button 
-              className="release-item-btn"
-              onClick={handleReleaseItem}
-            >
-              🔓 Release Item
+              +{MIN_INCREMENT}
             </button>
           </div>
 
-          {/* Delivery Info */}
-          <div className="delivery-info">
-            <div className="delivery-option">
-              <FiTruck className="delivery-icon" />
-              <div>
-                <span className="delivery-title">Free Delivery</span>
-                <span className="delivery-desc">Input your postal code for Delivery Availability</span>
-              </div>
-            </div>
-            
-            <div className="delivery-option">
-              <FiRefreshCw className="delivery-icon" />
-              <div>
-                <span className="delivery-title">Return Delivery</span>
-                <span className="delivery-desc">Free 30 Days Delivery Returns. Details</span>
-              </div>
-            </div>
-          </div>
+          <p className="text-xs text-gray-500 mb-3">
+            Minimum increment: ฿{MIN_INCREMENT.toLocaleString()}
+          </p>
+
+          <button
+            onClick={submitBid}
+            disabled={!canBid}
+            className={`w-full py-3 rounded-lg text-lg ${canBid ? "bg-black text-white" : "bg-gray-300 text-gray-500"
+              }`}
+          >
+            {canBid
+              ? `Place Bid — ฿${Number(bidAmount).toLocaleString()}`
+              : "This item is not available now"}
+          </button>
         </div>
       </div>
-
-      {/* Related Items */}
-      <RelatedItems category={product?.category} currentProductId={product?.id} />
-
-      <style jsx>{`
-        .bidding-container {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 2rem;
-          background: #f8f9fa;
-          min-height: 100vh;
-        }
-
-        .loading {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .loading-spinner {
-          text-align: center;
-          color: #6b7280;
-        }
-
-        .spin {
-          animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-
-        .bidding-header {
-          margin-bottom: 2rem;
-        }
-
-        .breadcrumb {
-          font-size: 0.9rem;
-          color: #6b7280;
-        }
-
-        .breadcrumb span:last-child {
-          color: #1f2937;
-          font-weight: 600;
-        }
-
-        .bidding-content {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 3rem;
-          background: white;
-          border-radius: 12px;
-          padding: 2rem;
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-          margin-bottom: 3rem;
-        }
-
-        .product-images {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-        }
-
-        .main-image {
-          width: 100%;
-          height: 400px;
-          border: 2px solid #e5e7eb;
-          border-radius: 8px;
-          overflow: hidden;
-          background: #f9fafb;
-        }
-
-        .main-product-image {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-        }
-
-        .thumbnail-images {
-          display: flex;
-          gap: 0.5rem;
-        }
-
-        .thumbnail {
-          width: 80px;
-          height: 60px;
-          border: 2px solid #e5e7eb;
-          border-radius: 4px;
-          overflow: hidden;
-          cursor: pointer;
-          opacity: 0.7;
-          transition: all 0.2s;
-        }
-
-        .thumbnail.active {
-          border-color: #3b82f6;
-          opacity: 1;
-        }
-
-        .thumbnail img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-        }
-
-        .auction-details {
-          display: flex;
-          flex-direction: column;
-          gap: 1.5rem;
-        }
-
-        .product-title {
-          font-size: 2rem;
-          font-weight: 700;
-          color: #1f2937;
-          margin: 0;
-        }
-
-        .auction-id {
-          font-size: 0.9rem;
-          color: #6b7280;
-          margin: 0;
-        }
-
-        .start-date {
-          font-size: 0.9rem;
-          color: #6b7280;
-          margin: 0;
-        }
-
-        .description-section h3,
-        .condition-section h3 {
-          font-size: 1rem;
-          font-weight: 600;
-          color: #1f2937;
-          margin: 0 0 0.5rem 0;
-        }
-
-        .description-section p,
-        .condition-section p {
-          font-size: 0.9rem;
-          color: #4b5563;
-          line-height: 1.6;
-          margin: 0;
-        }
-
-        .bid-info {
-          display: flex;
-          gap: 2rem;
-          padding: 1.5rem;
-          background: #f9fafb;
-          border-radius: 8px;
-        }
-
-        .current-bid,
-        .total-bids {
-          display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-        }
-
-        .label {
-          font-size: 0.8rem;
-          color: #6b7280;
-          font-weight: 500;
-        }
-
-        .amount {
-          font-size: 1.5rem;
-          font-weight: 700;
-          color: #ef4444;
-        }
-
-        .count {
-          font-size: 1.5rem;
-          font-weight: 700;
-          color: #1f2937;
-        }
-
-        .time-remaining {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 1rem;
-          background: #fef3c7;
-          border-radius: 8px;
-          border: 1px solid #f59e0b;
-        }
-
-        .clock-icon {
-          color: #d97706;
-          font-size: 1.2rem;
-        }
-
-        .time {
-          font-size: 1.5rem;
-          font-weight: 700;
-          color: #92400e;
-        }
-
-        .bid-section {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-        }
-
-        .bid-input-group {
-          position: relative;
-          display: flex;
-          align-items: center;
-        }
-
-        .currency {
-          position: absolute;
-          left: 1rem;
-          font-size: 1.1rem;
-          font-weight: 600;
-          color: #6b7280;
-          z-index: 1;
-        }
-
-        .bid-input {
-          width: 100%;
-          padding: 1rem 1rem 1rem 2.5rem;
-          border: 2px solid #e5e7eb;
-          border-radius: 8px;
-          font-size: 1.1rem;
-          font-weight: 600;
-        }
-
-        .bid-input:focus {
-          outline: none;
-          border-color: #3b82f6;
-        }
-
-        .minimum-bid {
-          font-size: 0.8rem;
-          color: #6b7280;
-        }
-
-        .place-bid-btn {
-          background: #ef4444;
-          color: white;
-          border: none;
-          padding: 1rem 2rem;
-          border-radius: 8px;
-          font-size: 1rem;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.2s;
-        }
-
-        .place-bid-btn:hover:not(:disabled) {
-          background: #dc2626;
-          transform: translateY(-1px);
-        }
-
-        .place-bid-btn:disabled {
-          background: #9ca3af;
-          cursor: not-allowed;
-        }
-
-        .release-item-btn {
-          background: #10b981;
-          color: white;
-          border: none;
-          padding: 1rem 2rem;
-          border-radius: 8px;
-          font-size: 1rem;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.2s;
-          margin-top: 0.5rem;
-        }
-
-        .release-item-btn:hover {
-          background: #059669;
-          transform: translateY(-1px);
-        }
-
-        .delivery-info {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-          padding: 1.5rem;
-          border: 1px solid #e5e7eb;
-          border-radius: 8px;
-        }
-
-        .delivery-option {
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-        }
-
-        .delivery-icon {
-          font-size: 1.2rem;
-          color: #6b7280;
-        }
-
-        .delivery-title {
-          display: block;
-          font-weight: 600;
-          color: #1f2937;
-          font-size: 0.9rem;
-        }
-
-        .delivery-desc {
-          display: block;
-          font-size: 0.8rem;
-          color: #6b7280;
-        }
-
-
-
-        @media (max-width: 768px) {
-          .bidding-content {
-            grid-template-columns: 1fr;
-            gap: 2rem;
-          }
-
-          .bid-info {
-            flex-direction: column;
-            gap: 1rem;
-          }
-
-          .product-title {
-            font-size: 1.5rem;
-          }
-
-          .related-grid {
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-          }
-        }
-      `}</style>
     </div>
   );
 }
