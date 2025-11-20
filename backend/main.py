@@ -10,8 +10,9 @@ from app.Controller.ProfileSeller.AddproductController import router as product_
 from app.Controller.ProfileSeller.ProductListController import router as product_list_router
 from app.Controller.Bidding.BiddingController import router as bidding_router
 from app.Controller.Product.ProductController import router as product_router
-
-
+from app.Controller.ProfileBuyer.MyProfileController import router as buyer_profile_router
+from app.Controller.ProfileBuyer.OrdersController import router as orders_router
+from app.Controller.ProfileBuyer.BuyerCredController import router as buyer_cred_router
 
 app = FastAPI()
 
@@ -42,12 +43,15 @@ def query(sql_request: SQLRequest):
 # ✅ Register routers
 app.include_router(ProfileAdminService.router)
 app.include_router(login_router)  # ✅ เพิ่ม login endpoint
-app.include_router(create_account_router)  # ✅ เพิ่ม create account endpoint
+app.include_router(create_account_router)
 app.include_router(mycred_router)
 app.include_router(product_router)
 app.include_router(product_list_router)
 app.include_router(bidding_router)
 app.include_router(product_router)
+app.include_router(buyer_profile_router)
+app.include_router(orders_router)
+app.include_router(buyer_cred_router)
 
 if __name__ == "__main__":
     import uvicorn
