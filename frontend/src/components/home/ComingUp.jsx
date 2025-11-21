@@ -1,3 +1,4 @@
+// import { Buffer } from "buffer";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiHeart, FiEye, FiClock } from "react-icons/fi";
@@ -18,68 +19,112 @@ function decodeImage(hex) {
 export default function ComingUp() {
   const navigate = useNavigate();
 
+  const [currentCatId, setCurrentCatId] = useState(null);
   const [items, setItems] = useState([]);
+  const [liveProductId, setLiveProductId] = useState(null); // NEW
   const [countdown, setCountdown] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
   const [itemsPerRow, setItemsPerRow] = useState(5);
   const [showAll, setShowAll] = useState(false);
 
   // 🧠 use server virtual_time to compute seconds until next hour
-  const computeSecondsToNextHour = (virtualTimeStr) => {
-    if (!virtualTimeStr) return 3600;
+  // const computeSecondsToNextHour = (virtualTimeStr) => {
+  //   if (!virtualTimeStr) return 3600;
 
-    // safer parse: "2025-10-21 03:14:00" -> "2025-10-21T03:14:00"
-    const normalized = virtualTimeStr.replace(" ", "T");
-    const vt = new Date(normalized);
+  //   // safer parse: "2025-10-21 03:14:00" -> "2025-10-21T03:14:00"
+  //   const normalized = virtualTimeStr.replace(" ", "T");
+  //   const vt = new Date(normalized);
 
-    if (isNaN(vt.getTime())) {
-      console.warn("⚠️ Cannot parse virtual_time:", virtualTimeStr);
-      return 3600;
-    }
+  //   if (isNaN(vt.getTime())) {
+  //     console.warn("⚠️ Cannot parse virtual_time:", virtualTimeStr);
+  //     return 3600;
+  //   }
 
-    const nextHour = new Date(vt);
-    nextHour.setHours(vt.getHours() + 1, 0, 0, 0);
+  //   const nextHour = new Date(vt);
+  //   nextHour.setHours(vt.getHours() + 1, 0, 0, 0);
 
-    const diffMs = nextHour - vt;
-    const diffSec = Math.max(0, Math.floor(diffMs / 1000));
-    return diffSec;
-  };
+  //   const diffMs = nextHour - vt;
+  //   const diffSec = Math.max(0, Math.floor(diffMs / 1000));
+  //   return diffSec;
+  // };
 
-  async function loadUpcoming() {
+function secondsToNextMinute(virtualTimeStr) {
+  if (!virtualTimeStr) return 60;
+  const d = new Date(virtualTimeStr.replace(" ", "T"));
+  if (isNaN(d.getTime())) return 60;
+  return (60 - d.getSeconds()) % 60;
+}
+
+// Build URL with optional category filter
+function buildUpcomingURL(catId) {
+  return `${API}/products/upcoming${catId != null ? `?product_cat_id=${catId}` : ""}`;
+}
+
+  // Fetch upcoming (respects currentCatId)
+  // async function loadUpcoming(catId = currentCatId) {
+  //   try {
+  //     const res = await fetch(buildUpcomingURL(catId));
+  //     const json = await res.json();
+
+  //     console.log("✅ Upcoming items:", json.items);
+  //     setItems(json.items || []);
+
+  //     if (json.virtual_time) {
+  //       const secs = computeSecondsToNextHour(json.virtual_time);
+  //       setCountdown(secs);
+  //     }
+  //   } catch (e) {
+  //     console.error("❌ Failed to load upcoming:", e);
+  //   }
+  // }
+  async function loadUpcoming(catId = currentCatId) {
     try {
-      const res = await fetch(`${API}/products/upcoming`);
+      const res = await fetch(buildUpcomingURL(catId));
       const json = await res.json();
-
-      console.log("✅ Upcoming items:", json.items);
       setItems(json.items || []);
-
-      // ⏱ sync countdown with backend virtual_time
-      if (json.virtual_time) {
-        const secs = computeSecondsToNextHour(json.virtual_time);
-        setCountdown(secs);
-      }
+      if (json.virtual_time) setCountdown(secondsToNextMinute(json.virtual_time));
     } catch (e) {
       console.error("❌ Failed to load upcoming:", e);
     }
   }
 
-  // ⏱ countdown + auto reload at 0
+  // ⏱ countdown + auto reload at 0 (preserve current filter)
   useEffect(() => {
-    loadUpcoming();
-
+    loadUpcoming(currentCatId);
     const interval = setInterval(() => {
       setCountdown((t) => {
         if (t <= 1) {
-          // when hit 0 → reload + let loadUpcoming set a new countdown
-          loadUpcoming();
-          return t; // return current t; loadUpcoming will overwrite countdown
+          loadUpcoming(currentCatId); // refresh list each minute
+          return 60;
         }
         return t - 1;
       });
     }, 1000);
-
     return () => clearInterval(interval);
   }, []);
+  
+  // Category filter listener
+  useEffect(() => {
+    const handler = (e) => {
+      const catId = e.detail.productCatId;   // number or null
+      setCurrentCatId(catId);
+      setSlideIndex(0);
+      loadUpcoming(catId);                   // refetch with filter
+    };
+    window.addEventListener("categoryFilterChange", handler);
+    return () => window.removeEventListener("categoryFilterChange", handler);
+  }, []);
+
+  // listen for the live product and hide it from Upcoming
+  useEffect(() => {
+    const handler = (e) => {
+      setLiveProductId(e.detail.productId ?? null);
+      // keep slide index valid when first card disappears
+      setSlideIndex((i) => Math.max(0, Math.min(i, Math.max(0, items.length - itemsPerRow))));
+    };
+    window.addEventListener("biddingNowChanged", handler);
+    return () => window.removeEventListener("biddingNowChanged", handler);
+  }, [items.length, itemsPerRow]);
 
   // responsive items per row
   useEffect(() => {
@@ -96,11 +141,15 @@ export default function ComingUp() {
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  const visible = items.slice(slideIndex, slideIndex + itemsPerRow);
-  const maxSlide = Math.max(0, items.length - itemsPerRow);
+  const filtered = liveProductId == null
+    ? items
+    : items.filter(p => (p.real_product_id || p.product_id) !== liveProductId);
+
+  const visible = filtered.slice(slideIndex, slideIndex + itemsPerRow);
+  const maxSlide = Math.max(0, filtered.length - itemsPerRow);
   const prevSlide = () => setSlideIndex((i) => Math.max(0, i - 1));
   const nextSlide = () => setSlideIndex((i) => Math.min(maxSlide, i + 1));
-
+  
   // show as HH:MM:SS (but now based on correct countdown)
   const formatCountdown = (s) => {
     const h = String(Math.floor(s / 3600)).padStart(2, "0");
@@ -124,7 +173,7 @@ export default function ComingUp() {
             Today's
           </div>
           <h2 className="text-3xl font-bold text-gray-900">
-            Upcoming Products
+            Upcoming Products{currentCatId != null && ` (Filtered)`}
           </h2>
         </div>
 

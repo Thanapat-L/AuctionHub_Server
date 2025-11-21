@@ -23,28 +23,52 @@ def get_virtual_now() -> datetime:
 
 
 # ======================================================
+# ✅ GET CATEGORIES ENDPOINT
+# ======================================================
+@router.get("/categories")
+def get_categories():
+    """
+    Return list of product categories.
+    """
+    supabase = get_supabase_client()
+    res = (
+        supabase.table("category")
+        .select("category_id, category_name")
+        .order("category_id", desc=False)
+        .execute()
+    )
+    return {"categories": res.data or []}
+
+# ======================================================
 # ✅ UPCOMING PRODUCTS
 # ======================================================
 @router.get("/upcoming")
-def get_upcoming_products(limit: int = 60):
+def get_upcoming_products(
+    limit: int = 60,
+    product_cat_id: int | None = None
+):
     """
     Return upcoming product list — mapped to fixed virtual time slots.
+    Optional filter: product_cat_id
     """
     supabase = get_supabase_client()
 
-    res = (
+    query = (
         supabase.table("product")
         .select(
-            "product_id, product_name, product_desc, product_img, "
+            "product_id, product_name, product_desc, product_cat_id, product_img, "
             "start_price, seller_id, start_time, end_time"
         )
+        .eq("status_id", 2)
         .order("start_time", desc=False)
         .limit(limit)
-        .execute()
     )
-    
+
+    if product_cat_id is not None:
+        query = query.eq("product_cat_id", product_cat_id)
+
+    res = query.execute()
     products = res.data or []
-    
     print("Fetched upcoming products:", len(products))
 
     virtual_items = []
@@ -55,6 +79,7 @@ def get_upcoming_products(limit: int = 60):
             "real_product_id": prod.get("product_id"),
             "product_name": prod.get("product_name"),
             "product_desc": prod.get("product_desc"),
+            "product_cat_id": prod.get("product_cat_id"),
             "product_img": prod.get("product_img"),
             "start_price": prod.get("start_price"),
             "seller_id": prod.get("seller_id"),
@@ -65,38 +90,71 @@ def get_upcoming_products(limit: int = 60):
         "items": virtual_items,
     }
 
-
 # ======================================================
 # ✅ CURRENTLY BIDDING PRODUCT
 # ======================================================
-@router.get("/bidding-now")
-def get_bidding_now():
-    """
-    Always show the product whose virtual minute matches real time.
-    (Hour is always fixed at 03)
-    """
-    virtual_now = get_virtual_now()
-    next_minute = virtual_now + timedelta(minutes=1)
+# @router.get("/bidding-now")
+# def get_bidding_now():
+#     """
+#     Always show the product whose virtual minute matches real time.
+#     (Hour is always fixed at 03)
+#     """
+#     virtual_now = get_virtual_now()
+#     next_minute = virtual_now + timedelta(minutes=1)
 
+#     supabase = get_supabase_client()
+
+#     res = (
+#         supabase.table("product")
+#         .select(
+#             "product_id, product_name, product_desc, product_img, "
+#             "start_price, seller_id, start_time, end_time"
+#         )
+#         .gte("start_time", virtual_now.strftime("%Y-%m-%d %H:%M:%S"))
+#         .lt("start_time", next_minute.strftime("%Y-%m-%d %H:%M:%S"))
+#         .limit(1)
+#         .execute()
+#     )
+
+#     data = res.data or []
+#     return {
+#         "virtual_now": virtual_now.strftime("%Y-%m-%d %H:%M:%S"),
+#         "bidding_now": data[0] if data else None,
+#     }
+
+@router.get("/bidding")
+def get_bidding_products(limit: int = 100):
+    """
+    Return all products currently bidding (status_id = 8).
+    """
     supabase = get_supabase_client()
-
     res = (
         supabase.table("product")
         .select(
-            "product_id, product_name, product_desc, product_img, "
+            "product_id, product_name, product_desc, product_cat_id, product_img, "
             "start_price, seller_id, start_time, end_time"
         )
-        .gte("start_time", virtual_now.strftime("%Y-%m-%d %H:%M:%S"))
-        .lt("start_time", next_minute.strftime("%Y-%m-%d %H:%M:%S"))
-        .limit(1)
+        .eq("status_id", 8)
+        .order("start_time", desc=False)
+        .limit(limit)
         .execute()
     )
-
-    data = res.data or []
-    return {
-        "virtual_now": virtual_now.strftime("%Y-%m-%d %H:%M:%S"),
-        "bidding_now": data[0] if data else None,
-    }
+    rows = res.data or []
+    items = [
+        {
+            "real_product_id": r.get("product_id"),
+            "product_name": r.get("product_name"),
+            "product_desc": r.get("product_desc"),
+            "product_cat_id": r.get("product_cat_id"),
+            "product_img": r.get("product_img"),
+            "start_price": r.get("start_price"),
+            "seller_id": r.get("seller_id"),
+            "start_time": r.get("start_time"),
+            "end_time": r.get("end_time"),
+        }
+        for r in rows
+    ]
+    return {"items": items}
 
 # ======================================================
 # ✅ DEBUG /time/virtual ENDPOINT
@@ -142,3 +200,4 @@ def get_next_refresh():
         "next_refresh_at": next_virtual.strftime("%Y-%m-%d %H:%M:%S"),
         "seconds_left": seconds_until_next_min
     }
+    
