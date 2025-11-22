@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 
-const API_BASE = "http://localhost:8080";
+const API = "http://localhost:8080";
 const MIN_INCREMENT = 500;
 
 // 🕒 Adjust your fixed virtual start here
@@ -109,7 +109,7 @@ export default function AuctionProductDetail() {
     }
 
     try {
-      const res = await fetch(`${API_BASE}/bids/`, {
+      const res = await fetch(`${API}/bids/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

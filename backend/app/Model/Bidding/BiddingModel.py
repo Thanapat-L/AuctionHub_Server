@@ -1,3 +1,5 @@
+# backend/app/Model/Bidding/BiddingModel.py
+
 from app.Service.db_connection import supabase
 from uuid import uuid4
 from datetime import datetime

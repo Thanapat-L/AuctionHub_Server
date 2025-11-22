@@ -10,12 +10,19 @@ export function AuthProvider({ children }) {
 
   // โหลด user data จาก localStorage เมื่อ app เริ่มต้น
   useEffect(() => {
-    const savedToken = localStorage.getItem('token');
-    const savedUser = localStorage.getItem('user');
-    
-    if (savedToken && savedUser) {
-      setToken(savedToken);
-      setUser(JSON.parse(savedUser));
+    try {
+      const savedToken = localStorage.getItem('token');
+      const savedUser = localStorage.getItem('user');
+      
+      if (savedToken && savedUser && savedUser !== 'undefined') {
+        setToken(savedToken);
+        setUser(JSON.parse(savedUser));
+      }
+    } catch (error) {
+      console.error('Error loading auth data:', error);
+      // ถ้า parse ไม่ได้ให้ clear localStorage
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
     }
     setLoading(false);
   }, []);
