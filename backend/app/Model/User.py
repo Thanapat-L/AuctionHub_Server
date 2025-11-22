@@ -41,3 +41,17 @@ class EditUserProfileRequest(BaseModel):
     create_date: Optional[str] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+
+# --- Password management request models ---
+class ForgetPasswordRequest(BaseModel):
+    """Request to initiate password reset - provide either user_id or email"""
+    user_id: Optional[str] = None
+    email: Optional[EmailStr] = None
+
+class ResetPasswordRequest(BaseModel):
+    """Request to reset password with token"""
+    token: Optional[str] = None  # Make token optional
+    new_password: str
+    # Optional fallback identifiers if token is not used
+    user_id: Optional[str] = None
+    email: Optional[EmailStr] = None

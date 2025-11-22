@@ -12,16 +12,13 @@ export default function ForgetPassword() {
   const handleNext = async (e) => {
     e.preventDefault();
     
-    alert(`Initiating password reset for: ${identifier}. Navigating to Reset Page.`);
-    // Navigate to the new component's path
-    navigate("/reset-password"); //
-    
     // The data you send to the server
     const requestBody = {
-      identifier: identifier,
+      email: identifier, // Backend expects 'email' field
     };
+    
     try {
-      const res = await fetch("http://localhost:5000/api/users/forgot-password", {
+      const res = await fetch("http://localhost:8080/api/users/password/forgot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
@@ -30,19 +27,19 @@ export default function ForgetPassword() {
       const data = await res.json();
 
       if (res.ok) {
-        // Success: Inform the user and navigate to the next step (verification/reset page)
-        alert("A password reset link or verification code has been sent to your email/phone.");
-        // Navigate to the next step, which you defined as "/reset-password"
-        navigate("/reset-password"); 
+        // Success: Navigate directly to reset password page
+        alert("User found! You can now reset your password.");
+        // Navigate to reset password page
+        navigate("/resetpassword"); 
       } else {
         // Error response from the server (e.g., user not found)
-        alert(data.message || "Could not find a user with that email or phone number.");
+        alert(data.detail || "Could not find a user with that email.");
       }
 
     } catch (error) {
       // Network or general fetch error
       console.error("Forget Password error:", error);
-      alert("Something went wrong. Please check your network and try again.");
+      alert("Something went wrong. Please check that the backend server is running on port 8080.");
     }
   };
 
@@ -70,11 +67,9 @@ export default function ForgetPassword() {
 
         <button
           type="submit"
-          // Using a reliable red color that is close to the image
-          onClick={() => navigate("/resetpassword")}
           className="bg-red-600 text-white py-2 rounded-md hover:bg-red-700 transition duration-300 shadow-md"
         >
-          next
+          Next
         </button>
       </form>
 
