@@ -13,6 +13,9 @@ from app.Controller.Product.ProductController import router as product_router
 from app.Controller.ProfileBuyer.MyProfileController import router as buyer_profile_router
 from app.Controller.ProfileBuyer.OrdersController import router as orders_router
 from app.Controller.ProfileBuyer.BuyerCredController import router as buyer_cred_router
+from app.Controller.Passwordmanagement.ForgetPasswordController import router as forget_password_router
+from app.Controller.Passwordmanagement.ResetPasswordController import router as reset_password_router
+
 
 app = FastAPI()
 
@@ -52,6 +55,9 @@ app.include_router(product_router)
 app.include_router(buyer_profile_router)
 app.include_router(orders_router)
 app.include_router(buyer_cred_router)
+app.include_router(forget_password_router)
+app.include_router(reset_password_router)
+
 
 if __name__ == "__main__":
     import uvicorn
