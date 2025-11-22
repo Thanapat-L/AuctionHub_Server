@@ -3,7 +3,7 @@
 
 from fastapi import APIRouter
 from datetime import datetime, timedelta
-from app.Service.db_connection import supabase
+from app.Service.db_connection import get_supabase_client
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
@@ -53,6 +53,9 @@ def get_upcoming_products(
     Return upcoming product list — mapped to fixed virtual time slots.
     Optional filter: product_cat_id
     """
+    
+    supabase = get_supabase_client()
+
     res = (
         supabase.table("product")
         .select(
