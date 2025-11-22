@@ -204,9 +204,11 @@ def get_next_refresh():
 # ======================================================
 # ✅ GET WINNER PRODUCTS
 # ======================================================
+# ...existing winners endpoint replace its body...
 @router.get("/winners")
 def list_winners(limit: int = 20):
     supabase = get_supabase_client()
+    # Fetch winner products (status_id = 4)
     res = (
         supabase.table("product")
         .select("*")
@@ -216,28 +218,54 @@ def list_winners(limit: int = 20):
         .execute()
     )
     rows = res.data or []
-    winner_ids = [r["winner_id"] for r in rows if r.get("winner_id")]
-    user_map = {}
+    product_ids = [r.get("product_id") for r in rows if r.get("product_id")]
+
+    # Map winner_id -> user_name
+    winner_ids = [r.get("winner_id") for r in rows if r.get("winner_id")]
+    user_map: dict[str, str] = {}
     if winner_ids:
-        user_res = (
+        ures = (
             supabase.table("users")
-            .select("user_id, user_name")
+            .select("user_id,user_name")
             .in_("user_id", winner_ids)
             .execute()
         )
-        for u in user_res.data or []:
-            user_map[u["user_id"]] = u["user_name"]
+        for u in (ures.data or []):
+            user_map[u["user_id"]] = u.get("user_name") or "Unknown"
+
+    # Fetch bids for these products and compute max bid_amount
+    max_bid_map: dict[str, float] = {}
+    if product_ids:
+        bres = (
+            supabase.table("bid")
+            .select("product_id,bid_amount")
+            .in_("product_id", product_ids)
+            .execute()
+        )
+        for b in (bres.data or []):
+            pid = b.get("product_id")
+            amt = b.get("bid_amount")
+            if pid is None or amt is None:
+                continue
+            cur = max_bid_map.get(pid)
+            if cur is None or amt > cur:
+                max_bid_map[pid] = amt
+
     items = []
     for r in rows:
+        pid = r.get("product_id")
         wid = r.get("winner_id")
+        # Prefer stored final_price, else max bid, else start_price
+        stored_final = r.get("final_price")
+        computed_final = stored_final if stored_final not in (None, "") else max_bid_map.get(pid, r.get("start_price"))
         items.append({
-            "product_id": r.get("product_id"),
+            "product_id": pid,
             "product_name": r.get("product_name"),
             "product_desc": r.get("product_desc"),
             "product_cat_id": r.get("product_cat_id"),
             "product_img": r.get("product_img"),
             "start_price": r.get("start_price"),
-            "final_price": r.get("final_price"),
+            "final_price": computed_final,
             "winner_id": wid,
             "winner_name": user_map.get(wid, "Unknown"),
             "start_time": r.get("start_time"),
