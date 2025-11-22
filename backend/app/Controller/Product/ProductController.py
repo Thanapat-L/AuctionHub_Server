@@ -244,3 +244,61 @@ def list_winners(limit: int = 20):
             "end_time": r.get("end_time"),
         })
     return {"items": items}
+
+# ======================================================
+# ✅ UPDATE PRODUCTS
+# ======================================================
+@router.put("/status/{product_id}")
+def update_status(product_id: str, target: int = 8):
+    """
+    Update product.status_id to target (default 8).
+    For upcoming->bidding use target=8.
+    Conditional so it only promotes if currently status_id=2.
+    """
+    supabase = get_supabase_client()
+    allowed = {2,4,8}
+    if target not in allowed:
+        return {"updated": None, "message": "Invalid target status"}
+
+    # Fetch current status
+    current = (
+        supabase.table("product")
+        .select("product_id,status_id")
+        .eq("product_id", product_id)
+        .single()
+        .execute()
+    )
+    if getattr(current, "error", None) or not current.data:
+        return {"updated": None, "message": "Product not found"}
+
+    old_status = current.data["status_id"]
+
+    # Only promote 2 -> 8 for now
+    if old_status == 2 and target == 8:
+        updated = (
+            supabase.table("product")
+            .update({"status_id": 8})
+            .eq("product_id", product_id)
+            .eq("status_id", 2)  # guard against race
+            .execute()
+        )
+        if getattr(updated, "error", None) or not updated.data:
+            return {"updated": None, "message": "Promotion failed or already changed"}
+        row = updated.data[0]
+        return {
+            "updated": {
+                "product_id": row.get("product_id"),
+                "old_status_id": old_status,
+                "new_status_id": row.get("status_id"),
+            },
+            "message": "Promoted 2 -> 8"
+        }
+
+    return {
+        "updated": {
+            "product_id": product_id,
+            "old_status_id": old_status,
+            "new_status_id": old_status,
+        },
+        "message": "No change (not status 2 or target not 8)"
+    }

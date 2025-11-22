@@ -243,7 +243,7 @@ export default function WinnerHistory() {
         )}
       </div>
 
-      <style jsx>{`
+      <style>{`
         .winner-history-container {
           padding: 2rem;
           max-width: 1400px;

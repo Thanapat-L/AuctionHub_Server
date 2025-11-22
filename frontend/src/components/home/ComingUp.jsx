@@ -1,5 +1,5 @@
 // import { Buffer } from "buffer";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiHeart, FiEye, FiClock } from "react-icons/fi";
 
@@ -8,9 +8,17 @@ const API = "http://localhost:8080";
 function decodeImage(hex) {
   try {
     if (!hex) return null;
+    if (hex.startsWith("data:image")) return hex;
     if (!hex.startsWith("\\x")) return null;
-    const buffer = Buffer.from(hex.replace("\\x", ""), "hex");
-    return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+    const hexStr = hex.slice(2);
+    const bytes = hexStr.match(/.{1,2}/g)?.map(h => parseInt(h,16)) || [];
+    let bin = "";
+    const arr = new Uint8Array(bytes);
+    const CHUNK = 0x8000;
+    for (let i = 0; i < arr.length; i += CHUNK) {
+      bin += String.fromCharCode(...arr.subarray(i, i + CHUNK));
+    }
+    return `data:image/jpeg;base64,${btoa(bin)}`;
   } catch {
     return null;
   }
@@ -19,6 +27,7 @@ function decodeImage(hex) {
 export default function ComingUp() {
   const navigate = useNavigate();
 
+  const itemsRef = useRef([]);
   const [currentCatId, setCurrentCatId] = useState(null);
   const [items, setItems] = useState([]);
   const [liveProductId, setLiveProductId] = useState(null); // NEW
@@ -26,6 +35,9 @@ export default function ComingUp() {
   const [slideIndex, setSlideIndex] = useState(0);
   const [itemsPerRow, setItemsPerRow] = useState(5);
   const [showAll, setShowAll] = useState(false);
+  const promotingRef = { current: false };
+  const lastPromotedRef = { current: null };
+
 
   // 🧠 use server virtual_time to compute seconds until next hour
   // const computeSecondsToNextHour = (virtualTimeStr) => {
@@ -57,44 +69,67 @@ function secondsToNextMinute(virtualTimeStr) {
 
 // Build URL with optional category filter
 function buildUpcomingURL(catId) {
-  return `${API}/products/upcoming${catId != null ? `?product_cat_id=${catId}` : ""}`;
+  const base = `${API}/products/upcoming`;
+  const qs = [];
+  if (catId != null) qs.push(`product_cat_id=${catId}`);
+  qs.push("limit=50");
+  return qs.length ? `${base}?${qs.join("&")}` : base;
 }
 
-  // Fetch upcoming (respects currentCatId)
-  // async function loadUpcoming(catId = currentCatId) {
-  //   try {
-  //     const res = await fetch(buildUpcomingURL(catId));
-  //     const json = await res.json();
-
-  //     console.log("✅ Upcoming items:", json.items);
-  //     setItems(json.items || []);
-
-  //     if (json.virtual_time) {
-  //       const secs = computeSecondsToNextHour(json.virtual_time);
-  //       setCountdown(secs);
-  //     }
-  //   } catch (e) {
-  //     console.error("❌ Failed to load upcoming:", e);
-  //   }
-  // }
-  async function loadUpcoming(catId = currentCatId) {
-    try {
-      const res = await fetch(buildUpcomingURL(catId));
-      const json = await res.json();
-      setItems(json.items || []);
+function loadUpcoming(catId = currentCatId) {
+  fetch(buildUpcomingURL(catId))
+    .then(r => r.json())
+    .then(json => {
+      const arr = json.items || [];
+      setItems(arr);
+      itemsRef.current = arr;
       if (json.virtual_time) setCountdown(secondsToNextMinute(json.virtual_time));
-    } catch (e) {
-      console.error("❌ Failed to load upcoming:", e);
-    }
+      if (!arr.length || (arr[0].real_product_id || arr[0].product_id) !== lastPromotedRef.current) {
+        lastPromotedRef.current = null;
+      }
+    })
+    .catch(e => console.error("❌ Failed to load upcoming:", e));
+}
+
+async function promoteFirstUpcoming() {
+  if (promotingRef.current) return;
+  const list = itemsRef.current;
+  if (!list.length) return;
+  const first = list[0];
+  const pid = first.real_product_id || first.product_id;
+  if (!pid || pid === lastPromotedRef.current) {
+    return;
   }
+  promotingRef.current = true;
+  console.log("[Promote] Attempting", pid);
+  try {
+    const res = await fetch(`${API}/products/status/${pid}?target=8`, { method: "PUT" });
+    const json = await res.json().catch(() => ({}));
+    console.log("[Promote] Response", res.status, json);
+    if (res.ok && json.updated?.new_status_id === 8) {
+      lastPromotedRef.current = pid;
+      // notify Now Bidding
+      window.dispatchEvent(new Event("biddingRefreshRequested"));
+    }
+  } catch (e) {
+    console.warn("[Promote] Failed", e);
+    window.dispatchEvent(new Event("biddingRefreshRequested"));
+  } finally {
+    promotingRef.current = false;
+    loadUpcoming(currentCatId); // refresh upcoming list
+  }
+}
 
   // ⏱ countdown + auto reload at 0 (preserve current filter)
   useEffect(() => {
+    // start from 60 seconds
+    setCountdown(60);
     loadUpcoming(currentCatId);
     const interval = setInterval(() => {
-      setCountdown((t) => {
+      setCountdown(t => {
         if (t <= 1) {
-          loadUpcoming(currentCatId); // refresh list each minute
+          // fire promotion then reset
+          promoteFirstUpcoming();
           return 60;
         }
         return t - 1;
@@ -102,7 +137,12 @@ function buildUpcomingURL(catId) {
     }, 1000);
     return () => clearInterval(interval);
   }, []);
-  
+
+  // If category changes, reload list (and reset countdown optionally)
+  useEffect(() => {
+    loadUpcoming(currentCatId);
+  }, [currentCatId]);
+
   // Category filter listener
   useEffect(() => {
     const handler = (e) => {
@@ -158,11 +198,10 @@ function buildUpcomingURL(catId) {
     return `${h}:${m}:${sec}`;
   };
 
-  const goDetail = (item) => {
-    navigate(`/auction/${item.real_product_id}`, {
-      state: { productData: item },
-    });
-  };
+function goDetail(item) {
+  const id = item.real_product_id || item.product_id;
+  navigate(`/auction/${id}`, { state: { productData: item } });
+}
 
   return (
     <div className="px-8 py-12 max-w-[1400px] mx-auto">
@@ -215,7 +254,7 @@ function buildUpcomingURL(catId) {
           const imgURL = decodeImage(item.product_img);
           return (
             <div
-              key={item.real_product_id}
+              key={item.real_product_id || item.product_id}
               onClick={() => goDetail(item)}
               className="bg-white min-w-[260px] max-w-[260px] rounded-xl shadow hover:shadow-xl cursor-pointer overflow-hidden transition relative group"
             >

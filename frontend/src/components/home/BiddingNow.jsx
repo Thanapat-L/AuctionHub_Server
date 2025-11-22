@@ -97,6 +97,14 @@ export default function BiddingNow() {
   }
 
   useEffect(() => {
+    const manualRefresh = () => {
+      loadLive().then(loadQueue);
+    };
+    window.addEventListener("biddingRefreshRequested", manualRefresh);
+    return () => window.removeEventListener("biddingRefreshRequested", manualRefresh);
+  }, []);
+
+  useEffect(() => {
     loadLive().then(loadQueue);
     syncVirtualSecond();
     tickRef.current = setInterval(() => {
