@@ -1,107 +1,193 @@
-// ...existing code...
-import React, { useEffect, useState } from 'react';
+// frontend/src/components/ProfileBuyer/CompletedOrders.jsx
+import React, { useEffect, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
+
+const PLACEHOLDER = "https://via.placeholder.com/200x200?text=No+Image";
+const STATUS = "completed";
+
+// -------------------------------------------------------------------
+// Sorting: Unreceived at top, received at bottom
+// -------------------------------------------------------------------
+const sortOrders = (list) => {
+  const priority = {
+    completed: 0,   // ready to receive → top
+    refunded: 1,    // cancelled but still visible → middle
+    received: 2     // already received → bottom
+  };
+
+  return [...list].sort((a, b) => {
+    const pa = priority[a.status] ?? 99;
+    const pb = priority[b.status] ?? 99;
+    return pa - pb;
+  });
+};
 
 export default function CompletedOrders() {
+  const { user } = useAuth();
+  const userId = user?.user_id;
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [failedImages, setFailedImages] = useState({}); // track per-item image failures
-  const [receivedMap, setReceivedMap] = useState({}); // track per-order "received" state
-  const STATUS = 'completed';
+  const [failedImages, setFailedImages] = useState({});
+  const [modal, setModal] = useState({ open: false, title: "", message: "" });
 
+  // -------------------------------------------------------------------
+  // Load orders
+  // -------------------------------------------------------------------
   useEffect(() => {
-    let mounted = true;
-    fetch(`/api/orders?status=${STATUS}`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Network response not ok');
-        return r.json();
-      })
-      .then((data) => {
-        if (!mounted) return;
-        const list = Array.isArray(data) ? data : [];
-        setOrders(list);
-        // initialize receivedMap based on server data if any
-        const initial = {};
-        list.forEach((o) => {
-          const key = o.id ?? o.orderId;
-          initial[key] = Boolean(o.status === 'received' || o.received === true);
-        });
-        setReceivedMap(initial);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        // fallback sample data
-        setOrders(sampleDataCompleted);
-        const initial = {};
-        sampleDataCompleted.forEach((o) => {
-          const key = o.id ?? o.orderId;
-          initial[key] = Boolean(o.status === 'received' || o.received === true);
-        });
-        setReceivedMap(initial);
-      })
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
-  }, []);
+    if (!userId) {
+      setLoading(false);
+      setError("You must be logged in to see your orders.");
+      return;
+    }
 
+    let cancelled = false;
+
+    const loadOrders = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const res = await fetch(
+          `http://localhost:8080/api/buyer/orders?status=${STATUS}`,
+          {
+            headers: {
+              "Content-Type": "application/json",
+              "X-User-Id": userId,
+            },
+          }
+        );
+
+        if (!res.ok) {
+          throw new Error("Failed to load completed orders");
+        }
+
+        const data = await res.json();
+        if (cancelled) return;
+
+        setOrders(sortOrders(Array.isArray(data) ? data : []));
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) {
+          setError("Cannot load completed orders right now. Please try again.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    loadOrders();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Helpers
   const formatPrice = (p) =>
-    typeof p === 'number' ? new Intl.NumberFormat('en-US').format(p) : p;
+    typeof p === "number" ? new Intl.NumberFormat("en-US").format(p) : p;
 
   const markImageFailed = (key) => {
     setFailedImages((prev) => ({ ...prev, [key]: true }));
   };
 
+  const openModal = (title, message) =>
+    setModal({ open: true, title, message });
+
+  const closeModal = () => setModal({ open: false, title: "", message: "" });
+
+  // -------------------------------------------------------------------
+  // Mark as Received
+  // -------------------------------------------------------------------
   const handleReceive = async (order) => {
-    const key = order.id ?? order.orderId;
-    if (receivedMap[key]) return; // already received
+    if (order.status !== "completed") return;
 
-    if (!confirm('Confirm you have received this product?')) return;
-
-    // optimistic UI update
-    setReceivedMap((prev) => ({ ...prev, [key]: true }));
+    if (!window.confirm("Confirm you have received this product?")) return;
 
     try {
-      // API: mark order as received. Adjust endpoint/method to your backend.
-      const id = order.orderId ?? order.id;
-      const res = await fetch(`/api/orders/${encodeURIComponent(id)}/receive`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // body can be empty or include metadata
-      });
+      const id = order.productId;
 
-      if (!res.ok) {
-        throw new Error('Server rejected the request');
-      }
+      const res = await fetch(
+        `http://localhost:8080/api/buyer/orders/${encodeURIComponent(id)}/receive`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Id": userId,
+          },
+        }
+      );
 
-      const data = await res.json();
-      // update local orders list if backend returned updated order
-      if (data && (data.id || data.orderId)) {
-        setOrders((prev) =>
-          prev.map((o) => {
-            const k = o.id ?? o.orderId;
-            if (k === (data.id ?? data.orderId)) return { ...o, ...data };
-            return o;
-          })
-        );
-      } else {
-        // otherwise mark status locally
-        setOrders((prev) => prev.map((o) => {
-          const k = o.id ?? o.orderId;
-          return k === key ? { ...o, status: 'received', received: true } : o;
-        }));
-      }
+      if (!res.ok) throw new Error("Receive failed");
+
+      const updated = await res.json(); // now status = received
+
+      setOrders((prev) =>
+        sortOrders(
+          prev.map((o) => (o.productId === updated.productId ? updated : o))
+        )
+      );
+
+      openModal(
+        "Order Received",
+        "Your order has been marked as received. Thank you for shopping!"
+      );
     } catch (err) {
-      // revert optimistic update on failure
-      setReceivedMap((prev) => ({ ...prev, [key]: false }));
-      window.alert('Failed to mark as received. Please try again.');
+      console.error(err);
+      alert("Failed to update. Please try again.");
     }
   };
+
+  // -------------------------------------------------------------------
+  // Refund
+  // -------------------------------------------------------------------
+  const handleRefund = async (order) => {
+    if (order.status !== "completed") return;
+
+    if (!window.confirm("Are you sure you want to request a refund?")) return;
+
+    try {
+      const id = order.productId;
+
+      const res = await fetch(
+        `http://localhost:8080/api/buyer/orders/${encodeURIComponent(id)}/refund`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Id": userId,
+          },
+        }
+      );
+
+      if (!res.ok) throw new Error("Refund failed");
+
+      const updated = await res.json();
+
+      // Remove refunded item from CompletedOrders page
+      setOrders((prev) =>
+        prev.filter((o) => o.productId !== updated.productId)
+      );
+
+      openModal(
+        "Order Cancelled",
+        "Your refund request has been submitted. Admin will contact you soon."
+      );
+    } catch (err) {
+      console.error(err);
+      alert("Failed to request refund.");
+    }
+  };
+
+  // -------------------------------------------------------------------
+  // UI
+  // -------------------------------------------------------------------
 
   if (loading) return <div className="bg-white p-8 rounded shadow">Loading…</div>;
 
   return (
-    <div className="bg-white p-8 rounded shadow">
+    <div className="bg-white p-8 rounded shadow relative">
       <h3 className="text-xl font-medium mb-4">Completed Orders</h3>
 
       {error && <div className="mb-4 text-sm text-yellow-700">{error}</div>}
@@ -111,11 +197,15 @@ export default function CompletedOrders() {
       ) : (
         <div className="space-y-4">
           {orders.map((o) => {
-            const key = o.id ?? o.orderId;
+            const key = o.productId;
             const imgFailed = Boolean(failedImages[key]);
-            const isReceived = Boolean(receivedMap[key]);
+
             return (
-              <div key={key} className="flex items-center gap-4 border rounded p-3">
+              <div
+                key={key}
+                className="flex flex-col sm:flex-row items-center gap-4 border rounded p-3"
+              >
+                {/* Image */}
                 <div className="relative">
                   <img
                     src={o.thumbnailUrl || PLACEHOLDER}
@@ -134,55 +224,70 @@ export default function CompletedOrders() {
                   )}
                 </div>
 
-                <div className="flex-1">
+                {/* Info */}
+                <div className="flex-1 w-full">
                   <div className="flex justify-between">
                     <div>
-                      <div className="text-xs text-gray-500">Product ID</div>
-                      <div className="font-medium">{o.productId}</div>
+                      <div className="text-xs text-gray-500">Product name</div>
+                      <div className="font-medium text-sm">
+                        {o.productName}
+                      </div>
                     </div>
 
                     <div className="text-right">
                       <div className="text-xs text-gray-500">Order date</div>
-                      <div className="text-sm text-gray-600">{o.purchasedAt ? new Date(o.purchasedAt).toLocaleString() : '—'}</div>
+                      <div className="text-sm text-gray-600">
+                        {o.purchasedAt
+                          ? new Date(o.purchasedAt).toLocaleString()
+                          : "—"}
+                      </div>
                     </div>
                   </div>
 
                   <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
-                      <div className="text-xs text-gray-500">Product name</div>
-                      <div className="text-sm">{o.productName}</div>
+                      <div className="text-xs text-gray-500 mt-2">
+                        Product ID
+                      </div>
+                      <div className="text-sm">{o.productId}</div>
                     </div>
 
                     <div>
                       <div className="text-xs text-gray-500">Quantity</div>
-                      <div className="text-sm">{o.quantity ?? o.qty ?? 1}</div>
+                      <div className="text-sm">{o.quantity ?? 1}</div>
                     </div>
 
                     <div>
                       <div className="text-xs text-gray-500">Final price</div>
-                      <div className="text-sm text-red-500 font-semibold">${formatPrice(o.finalPrice)}</div>
+                      <div className="text-sm text-red-500 font-semibold">
+                        ฿{formatPrice(o.finalPrice)}
+                      </div>
                     </div>
                   </div>
-
-                  {o.note && <div className="mt-2 text-xs text-gray-500">Note: {o.note}</div>}
                 </div>
 
+                {/* Actions */}
                 <div className="flex flex-col gap-2">
-                  {!isReceived ? (
+                  <button
+                    type="button"
+                    className={`px-3 py-1 text-sm border rounded ${
+                      o.status === "completed"
+                        ? "text-white bg-red-500 hover:bg-red-600"
+                        : "text-gray-500 bg-gray-100 cursor-not-allowed"
+                    }`}
+                    onClick={() => handleReceive(o)}
+                    disabled={o.status !== "completed"}
+                  >
+                    {o.status === "received" ? "Received" : "Receive"}
+                  </button>
+
+                  {o.status === "completed" && (
                     <button
                       type="button"
-                      className="px-3 py-1 text-sm border rounded text-white bg-red-500 hover:bg-red-600"
-                      onClick={() => handleReceive(o)}
+                      className="px-3 py-1 text-sm border rounded text-red-500 bg-white hover:bg-red-50"
+                      onClick={() => handleRefund(o)}
                     >
-                      Receive
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="px-3 py-1 text-sm border rounded text-gray-500 bg-gray-100 cursor-not-allowed"
-                      disabled
-                    >
-                      Received
+                      Refund
                     </button>
                   )}
                 </div>
@@ -191,31 +296,23 @@ export default function CompletedOrders() {
           })}
         </div>
       )}
+
+      {/* Modal */}
+      {modal.open && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-sm w-full">
+            <h4 className="text-lg font-semibold mb-2">{modal.title}</h4>
+            <p className="text-sm text-gray-700 mb-4">{modal.message}</p>
+            <button
+              type="button"
+              className="px-4 py-2 text-sm rounded bg-red-500 text-white hover:bg-red-600"
+              onClick={closeModal}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-/* sample fallback */
-const PLACEHOLDER = 'https://via.placeholder.com/200x200?text=No+Image';
-const sampleDataCompleted = [
-  {
-    id: 'c1',
-    orderId: 'ORD-1001',
-    productId: 'RC20-9876',
-    productName: 'Red Jacket',
-    finalPrice: 260,
-    quantity: 1,
-    purchasedAt: Date.now() - 1000 * 60 * 60 * 24 * 10,
-    thumbnailUrl: PLACEHOLDER,
-  },
-  {
-    id: 'c2',
-    orderId: 'ORD-1002',
-    productId: 'LUX98-1985',
-    productName: 'Luxury Bag',
-    finalPrice: 960,
-    quantity: 1,
-    purchasedAt: Date.now() - 1000 * 60 * 60 * 24 * 8,
-    thumbnailUrl: PLACEHOLDER,
-  },
-];

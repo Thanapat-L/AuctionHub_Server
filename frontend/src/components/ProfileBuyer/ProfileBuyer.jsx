@@ -1,9 +1,8 @@
 import { useState } from "react";
 import MyProfile from "./MyProfile";
-import PaymentOptions from "./PaymentOptions";
 import CompletedOrders from "./CompletedOrders";
 import CancelledOrders from "./CancelledOrders";
-import TopUp from "./TopUp";
+import MyCredential from "./MyCredential";
 
 export default function ProfileBuyer() {
   const [activeComponent, setActiveComponent] = useState('myProfile');
@@ -12,14 +11,12 @@ export default function ProfileBuyer() {
     switch (activeComponent) {
       case 'myProfile':
         return <MyProfile />;
-      case 'paymentOptions':
-        return <PaymentOptions />;
+      case 'myCredential':
+        return <MyCredential />;
       case 'completed':
         return <CompletedOrders />;
       case 'cancelled':
         return <CancelledOrders />;
-      case 'topup':
-        return <TopUp />;
       default:
         return <MyProfile />;
     }
@@ -51,10 +48,10 @@ export default function ProfileBuyer() {
                   </li>
                   <li>
                     <button
-                      onClick={() => setActiveComponent('paymentOptions')}
-                      className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'paymentOptions' ? 'text-red-500 bg-red-50' : 'text-gray-600 hover:text-red-500'}`}
+                      onClick={() => setActiveComponent('myCredential')}
+                      className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'myCredential' ? 'text-red-500 bg-red-50' : 'text-gray-600 hover:text-red-500'}`}
                     >
-                      My Payment Options
+                      My Credential
                     </button>
                   </li>
                 </ul>
@@ -77,20 +74,6 @@ export default function ProfileBuyer() {
                       className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'cancelled' ? 'text-red-500 bg-red-50' : 'text-gray-600 hover:text-red-500'}`}
                     >
                       Cancelled
-                    </button>
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-lg mb-3">My wallet</h3>
-                <ul className="space-y-2">
-                  <li>
-                    <button
-                      onClick={() => setActiveComponent('topup')}
-                      className={`w-full text-left px-4 py-2 rounded transition-colors ${activeComponent === 'topup' ? 'text-red-500 bg-red-50' : 'text-gray-600 hover:text-red-500'}`}
-                    >
-                      Top up
                     </button>
                   </li>
                 </ul>
