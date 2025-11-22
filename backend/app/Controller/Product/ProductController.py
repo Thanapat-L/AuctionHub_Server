@@ -1,7 +1,9 @@
+
+# backend/app/Controller/ProductController.py
+
 from fastapi import APIRouter
 from datetime import datetime, timedelta
-# from app.Service.supabase import supabase
-from app.Service.db_connection import get_supabase_client
+from app.Service.db_connection import supabase
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
@@ -30,8 +32,6 @@ def get_upcoming_products(limit: int = 60):
     """
     Return upcoming product list — mapped to fixed virtual time slots.
     """
-    supabase = get_supabase_client()
-
     res = (
         supabase.table("product")
         .select(
@@ -42,10 +42,8 @@ def get_upcoming_products(limit: int = 60):
         .limit(limit)
         .execute()
     )
-    
+
     products = res.data or []
-    
-    print("Fetched upcoming products:", len(products))
 
     virtual_items = []
     for i, prod in enumerate(products):
@@ -77,8 +75,6 @@ def get_bidding_now():
     """
     virtual_now = get_virtual_now()
     next_minute = virtual_now + timedelta(minutes=1)
-
-    supabase = get_supabase_client()
 
     res = (
         supabase.table("product")

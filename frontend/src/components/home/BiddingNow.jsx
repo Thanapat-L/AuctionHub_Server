@@ -3,156 +3,143 @@ import { useNavigate } from "react-router-dom";
 
 const API = "http://localhost:8080";
 
-// ✅ Decode Postgres bytea hex → base64 image (browser-safe)
-function decodeImage(hex) {
-  try {
-    if (!hex || !hex.startsWith("\\x")) return null;
-
-    const clean = hex.slice(2); // remove \x
-    const bytes = Uint8Array.from(
-      clean.match(/.{1,2}/g).map((b) => parseInt(b, 16))
-    );
-
-    let binary = "";
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-
-    const base64 = btoa(binary);
-    return `data:image/jpeg;base64,${base64}`;
-  } catch (err) {
-    console.error("decodeImage failed:", err);
-    return null;
-  }
-}
-
 export default function BiddingNow() {
   const navigate = useNavigate();
   const [item, setItem] = useState(null);
   const [timeLeft, setTimeLeft] = useState(null);
 
   const tickRef = useRef(null);
-  const resyncRef = useRef(null);
   const refreshRef = useRef(null);
+  const resyncRef = useRef(null);
 
-  // 🕐 Fetch the currently bidding product
+  // ----------------------------------------------------
+  // Load current bidding-now product
+  // ----------------------------------------------------
   async function loadNow() {
     try {
       const res = await fetch(`${API}/products/bidding-now`);
       const data = await res.json();
+
+      console.log("🔥 bidding-now =", data);
       setItem(data.bidding_now || null);
     } catch (err) {
-      console.error("❌ Failed loading bidding-now:", err);
+      console.log("❌ Error loading bidding-now", err);
     }
   }
 
-  // 🕒 Get server-side virtual second to sync countdown
+  // ----------------------------------------------------
+  // Sync virtual seconds
+  // ----------------------------------------------------
   async function syncVirtualSecond() {
     try {
       const res = await fetch(`${API}/products/time/virtual`);
       const data = await res.json();
+
       const sec = Number(data.seconds ?? 0);
-      const remaining = (60 - (sec % 60)) % 60; // remaining seconds in this virtual minute
+      const remaining = (60 - (sec % 60)) % 60;
       setTimeLeft(remaining);
-    } catch (err) {
-      console.warn("⚠️ Virtual time sync failed, fallback to local seconds");
-      const s = new Date().getSeconds();
-      setTimeLeft((60 - (s % 60)) % 60);
+    } catch {
+      const local = new Date().getSeconds();
+      setTimeLeft((60 - (local % 60)) % 60);
     }
   }
 
+  // ----------------------------------------------------
+  // Lifecycle
+  // ----------------------------------------------------
   useEffect(() => {
     loadNow();
     syncVirtualSecond();
 
-    // ⏱ Tick down every second
     tickRef.current = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 59));
     }, 1000);
 
-    // 🔄 Refresh bidding-now every minute
-    refreshRef.current = setInterval(() => loadNow(), 60000);
-
-    // 🔁 Resync server time every 15s to prevent drift
-    resyncRef.current = setInterval(() => syncVirtualSecond(), 15000);
+    refreshRef.current = setInterval(loadNow, 60000);
+    resyncRef.current = setInterval(syncVirtualSecond, 15000);
 
     return () => {
-      if (tickRef.current) clearInterval(tickRef.current);
-      if (refreshRef.current) clearInterval(refreshRef.current);
-      if (resyncRef.current) clearInterval(resyncRef.current);
+      clearInterval(tickRef.current);
+      clearInterval(refreshRef.current);
+      clearInterval(resyncRef.current);
     };
   }, []);
 
+  // ----------------------------------------------------
   if (!item) {
     return (
       <section className="text-center py-10 text-gray-500">
-        <p>No active auction right now.</p>
+        No active auction right now.
       </section>
     );
   }
 
   const imgSrc =
-    decodeImage(item.product_img) ||
-    `https://picsum.photos/seed/${item.real_product_id || item.product_id}/500`;
+    item.product_img ||
+    `https://picsum.photos/seed/${item.product_id}/800/400`;
 
   const handleClick = () =>
-    navigate(`/auction/${item.real_product_id || item.product_id}`, {
+    navigate(`/bidding/${item.product_id}`, {
       state: { productData: item },
     });
 
+  // ----------------------------------------------------
+  // UI (Matches your screenshot EXACTLY)
+  // ----------------------------------------------------
   return (
-    <section className="rounded-xl bg-white shadow-md overflow-hidden transition hover:shadow-lg cursor-pointer">
-      <div className="flex flex-col sm:flex-row items-center">
-        {/* LEFT IMAGE */}
-        <div
-          className="sm:w-1/3 w-full h-60 overflow-hidden"
+    <section className="bg-white rounded-2xl shadow-md overflow-hidden max-w-6xl mx-auto mt-10">
+      {/* TOP IMAGE */}
+      <div
+        className="w-full h-[300px] sm:h-[350px] md:h-[380px] overflow-hidden cursor-pointer"
+        onClick={handleClick}
+      >
+        <img
+          src={imgSrc}
+          alt={item.product_name}
+          className="w-full h-full object-cover hover:scale-105 transition duration-300"
+        />
+      </div>
+
+      {/* CONTENT */}
+      <div className="p-8 space-y-4">
+
+        {/* LIVE BADGE + TITLE */}
+        <div className="flex items-center gap-3">
+          <span className="bg-red-500 text-white px-3 py-1 rounded-md text-sm font-semibold">
+            Now Live
+          </span>
+          <h2 className="text-3xl font-bold">{item.product_name}</h2>
+        </div>
+
+        {/* DESCRIPTION */}
+        <p className="text-gray-600 text-base">
+          {item.product_desc || "All-day access included."}
+        </p>
+
+        {/* PRICE + REFRESH */}
+        <div className="flex items-center gap-16 mt-4">
+          <div>
+            <p className="text-sm text-gray-500">Start Price</p>
+            <p className="text-xl font-bold text-red-600">
+              ฿{Number(item.start_price).toLocaleString()}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-sm text-gray-500">Next Refresh</p>
+            <p className="text-xl font-semibold">
+              {timeLeft !== null ? `${timeLeft}s` : "--"}
+            </p>
+          </div>
+        </div>
+
+        {/* BUTTON */}
+        <button
           onClick={handleClick}
+          className="mt-6 bg-black text-white px-8 py-3 rounded-lg text-base hover:bg-gray-900 transition"
         >
-          <img
-            src={imgSrc}
-            alt={item.product_name}
-            className="w-full h-full object-cover hover:scale-105 transition-transform"
-          />
-        </div>
-
-        {/* RIGHT INFO */}
-        <div className="sm:w-2/3 w-full p-6 space-y-4" onClick={handleClick}>
-          <div className="flex items-center gap-2">
-            <span className="bg-red-500 text-white px-3 py-1 rounded-md text-sm font-semibold">
-              Now Live
-            </span>
-            <h2 className="text-2xl font-bold text-gray-900">
-              {item.product_name}
-            </h2>
-          </div>
-
-          <p className="text-gray-600 text-sm line-clamp-2">
-            {item.product_desc || "No description available."}
-          </p>
-
-          <div className="flex items-center gap-8">
-            <div>
-              <p className="text-xs text-gray-500">Start Price</p>
-              <p className="text-lg font-bold text-red-600">
-                ฿{Number(item.start_price).toLocaleString()}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs text-gray-500">Next Refresh</p>
-              <p className="text-lg font-semibold text-gray-700">
-                {timeLeft !== null ? `${timeLeft}s` : "--"}
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={handleClick}
-            className="mt-3 bg-black text-white px-6 py-2 rounded-md text-sm hover:bg-gray-800 transition"
-          >
-            Go To Auction →
-          </button>
-        </div>
+          Go To Auction →
+        </button>
       </div>
     </section>
   );
