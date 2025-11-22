@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiHeart, FiEye, FiClock } from "react-icons/fi";
+import { FiClock } from "react-icons/fi";
 
 const API = "http://localhost:8080";
 
+// ----------------------------------------
+// SAFE BYTEA → IMAGE URL DECODER (NO BUFFER)
+// ----------------------------------------
 function decodeImage(hex) {
   try {
-    if (!hex) return null;
-    if (!hex.startsWith("\\x")) return null;
-    const buffer = Buffer.from(hex.replace("\\x", ""), "hex");
-    return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+    if (!hex || !hex.startsWith("\\x")) return null;
+
+    const clean = hex.slice(2); // remove \x
+    const byteArray = new Uint8Array(
+      clean.match(/.{1,2}/g).map((b) => parseInt(b, 16))
+    );
+    const blob = new Blob([byteArray], { type: "image/jpeg" });
+    return URL.createObjectURL(blob);
+
   } catch {
     return null;
   }
@@ -24,64 +32,62 @@ export default function ComingUp() {
   const [itemsPerRow, setItemsPerRow] = useState(5);
   const [showAll, setShowAll] = useState(false);
 
-  // 🧠 use server virtual_time to compute seconds until next hour
-  const computeSecondsToNextHour = (virtualTimeStr) => {
-    if (!virtualTimeStr) return 3600;
+  // ============================================================
+  // Convert server virtual time → seconds to next hour
+  // ============================================================
+  function computeSecondsToNextHour(vTime) {
+    if (!vTime) return 3600;
 
-    // safer parse: "2025-10-21 03:14:00" -> "2025-10-21T03:14:00"
-    const normalized = virtualTimeStr.replace(" ", "T");
+    const normalized = vTime.replace(" ", "T");
     const vt = new Date(normalized);
+    if (isNaN(vt.getTime())) return 3600;
 
-    if (isNaN(vt.getTime())) {
-      console.warn("⚠️ Cannot parse virtual_time:", virtualTimeStr);
-      return 3600;
-    }
+    const next = new Date(vt);
+    next.setHours(vt.getHours() + 1, 0, 0, 0);
 
-    const nextHour = new Date(vt);
-    nextHour.setHours(vt.getHours() + 1, 0, 0, 0);
+    return Math.max(0, Math.floor((next - vt) / 1000));
+  }
 
-    const diffMs = nextHour - vt;
-    const diffSec = Math.max(0, Math.floor(diffMs / 1000));
-    return diffSec;
-  };
-
+  // ============================================================
+  // Load upcoming products
+  // ============================================================
   async function loadUpcoming() {
     try {
       const res = await fetch(`${API}/products/upcoming`);
       const json = await res.json();
 
-      console.log("✅ Upcoming items:", json.items);
       setItems(json.items || []);
 
-      // ⏱ sync countdown with backend virtual_time
       if (json.virtual_time) {
-        const secs = computeSecondsToNextHour(json.virtual_time);
-        setCountdown(secs);
+        setCountdown(computeSecondsToNextHour(json.virtual_time));
       }
     } catch (e) {
-      console.error("❌ Failed to load upcoming:", e);
+      console.error("Failed to load upcoming:", e);
     }
   }
 
-  // ⏱ countdown + auto reload at 0
+  // ============================================================
+  // Auto countdown + refresh every hour
+  // ============================================================
   useEffect(() => {
     loadUpcoming();
 
-    const interval = setInterval(() => {
+    const id = setInterval(() => {
       setCountdown((t) => {
         if (t <= 1) {
-          // when hit 0 → reload + let loadUpcoming set a new countdown
           loadUpcoming();
-          return t; // return current t; loadUpcoming will overwrite countdown
+          return t;
         }
         return t - 1;
       });
     }, 1000);
 
-    return () => clearInterval(interval);
+    return () => clearInterval(id);
   }, []);
 
-  // responsive items per row
+  // ============================================================
+  // Responsive items per row
+  // ============================================================
   useEffect(() => {
     const update = () => {
       const w = window.innerWidth;
@@ -92,31 +98,45 @@ export default function ComingUp() {
       else setItemsPerRow(1);
     };
     update();
+
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  const visible = items.slice(slideIndex, slideIndex + itemsPerRow);
+  // ============================================================
+  // Sliding carousel
+  // ============================================================
   const maxSlide = Math.max(0, items.length - itemsPerRow);
+  const visible = items.slice(slideIndex, slideIndex + itemsPerRow);
+
   const prevSlide = () => setSlideIndex((i) => Math.max(0, i - 1));
   const nextSlide = () => setSlideIndex((i) => Math.min(maxSlide, i + 1));
 
-  // show as HH:MM:SS (but now based on correct countdown)
-  const formatCountdown = (s) => {
-    const h = String(Math.floor(s / 3600)).padStart(2, "0");
-    const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
-    const sec = String(s % 60).padStart(2, "0");
-    return `${h}:${m}:${sec}`;
-  };
+  // ============================================================
+  // Format countdown HH:MM:SS
+  // ============================================================
+  function formatCountdown(sec) {
+    const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    return `${h}:${m}:${s}`;
+  }
 
-  const goDetail = (item) => {
+  // ============================================================
+  // Navigate to product detail
+  // ============================================================
+  function goDetail(item) {
     navigate(`/auction/${item.real_product_id}`, {
       state: { productData: item },
     });
-  };
+  }
 
+  // ============================================================
+  // UI
+  // ============================================================
   return (
     <div className="px-8 py-12 max-w-[1400px] mx-auto">
+
       {/* HEADER */}
       <div className="flex justify-between items-center mb-8">
         <div className="flex items-center gap-3">
@@ -129,21 +149,20 @@ export default function ComingUp() {
         </div>
 
         <div className="flex items-center gap-2 text-gray-600">
-          <FiClock />
+          <FiClock className="text-lg" />
           <span>
             Next refresh in:{" "}
-            <span className="font-semibold">
-              {formatCountdown(countdown)}
-            </span>
+            <span className="font-semibold">{formatCountdown(countdown)}</span>
           </span>
         </div>
       </div>
 
-      {/* CAROUSEL */}
+      {/* CAROUSEL BUTTONS */}
       <div className="flex items-center justify-between mb-4">
         <button
-          className={`w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-600 hover:bg-red-500 hover:text-white transition ${slideIndex === 0 && "opacity-40 cursor-not-allowed"
-            }`}
+          className={`w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-600 hover:bg-red-500 hover:text-white transition ${
+            slideIndex === 0 ? "opacity-40 cursor-not-allowed" : ""
+          }`}
           onClick={prevSlide}
           disabled={slideIndex === 0}
         >
@@ -151,8 +170,9 @@ export default function ComingUp() {
         </button>
 
         <button
-          className={`w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-600 hover:bg-red-500 hover:text-white transition ${slideIndex >= maxSlide && "opacity-40 cursor-not-allowed"
-            }`}
+          className={`w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-600 hover:bg-red-500 hover:text-white transition ${
+            slideIndex >= maxSlide ? "opacity-40 cursor-not-allowed" : ""
+          }`}
           onClick={nextSlide}
           disabled={slideIndex >= maxSlide}
         >
@@ -160,39 +180,36 @@ export default function ComingUp() {
         </button>
       </div>
 
-      {/* PRODUCT ROW */}
+      {/* PRODUCT CARDS */}
       <div className="flex gap-6 overflow-x-auto pb-3">
         {visible.map((item) => {
           const imgURL = decodeImage(item.product_img);
+
           return (
             <div
               key={item.real_product_id}
-              onClick={() => goDetail(item)}
               className="bg-white min-w-[260px] max-w-[260px] rounded-xl shadow hover:shadow-xl cursor-pointer overflow-hidden transition relative group"
+              onClick={() => goDetail(item)}
             >
-              <div className="h-48 w-full relative overflow-hidden">
+              <div className="h-48 w-full relative">
                 <img
-                  src={
-                    imgURL ||
-                    `https://picsum.photos/seed/${item.real_product_id}/400`
-                  }
+                  src={imgURL || `https://picsum.photos/seed/${item.real_product_id}/400`}
                   alt={item.product_name}
                   className="w-full h-full object-cover group-hover:scale-105 transition"
                 />
 
                 <div className="absolute bottom-2 right-2 bg-red-500 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition">
-                  Click to bid now
+                  Click to view
                 </div>
               </div>
+
               <div className="p-4">
                 <p className="text-lg font-semibold text-gray-900 truncate">
                   {item.product_name}
                 </p>
                 <p className="text-gray-600 text-sm mt-1">
                   Starts at:{" "}
-                  <span className="font-semibold">
-                    {item.virtual_start}
-                  </span>
+                  <span className="font-semibold">{item.virtual_start}</span>
                 </p>
               </div>
             </div>
@@ -200,7 +217,7 @@ export default function ComingUp() {
         })}
       </div>
 
-      {/* VIEW ALL */}
+      {/* VIEW ALL BUTTON */}
       <div className="flex justify-center mt-10">
         <button
           onClick={() => setShowAll(true)}
@@ -235,6 +252,7 @@ export default function ComingUp() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 p-6 overflow-y-auto max-h-[60vh]">
               {items.map((item) => {
                 const imgURL = decodeImage(item.product_img);
+
                 return (
                   <div
                     key={item.real_product_id}
@@ -245,14 +263,9 @@ export default function ComingUp() {
                     className="bg-white border rounded-lg shadow hover:shadow-lg cursor-pointer overflow-hidden transition"
                   >
                     <img
-                      src={
-                        imgURL ||
-                        `https://picsum.photos/seed/${item.real_product_id}/300`
-                      }
+                      src={imgURL || `https://picsum.photos/seed/${item.real_product_id}/300`}
                       className="w-full h-40 object-cover"
-                      alt={item.product_name}
                     />
-
                     <div className="p-3">
                       <p className="font-semibold text-gray-900 truncate">
                         {item.product_name}
