@@ -4,6 +4,8 @@ from pydantic import BaseModel
 import sys
 from pathlib import Path
 from app.Controller.loginAccount.LoginAccountController import router as user_router
+from app.Controller.Passwordmanagement.ForgetPasswordController import router as forget_password_router
+from app.Controller.Passwordmanagement.ResetPasswordController import router as reset_password_router
 
 sys.path.append(str(Path(__file__).parent.parent))
 from Service.db_connection import run_sql
@@ -19,6 +21,8 @@ app.add_middleware(
 )
 
 app.include_router(user_router)
+app.include_router(forget_password_router)
+app.include_router(reset_password_router)
 
 @app.get("/")
 def root():
