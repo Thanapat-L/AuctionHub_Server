@@ -201,3 +201,46 @@ def get_next_refresh():
         "seconds_left": seconds_until_next_min
     }
     
+# ======================================================
+# ✅ GET WINNER PRODUCTS
+# ======================================================
+@router.get("/winners")
+def list_winners(limit: int = 20):
+    supabase = get_supabase_client()
+    res = (
+        supabase.table("product")
+        .select("*")
+        .eq("status_id", 4)
+        .order("end_time", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    rows = res.data or []
+    winner_ids = [r["winner_id"] for r in rows if r.get("winner_id")]
+    user_map = {}
+    if winner_ids:
+        user_res = (
+            supabase.table("users")
+            .select("user_id, user_name")
+            .in_("user_id", winner_ids)
+            .execute()
+        )
+        for u in user_res.data or []:
+            user_map[u["user_id"]] = u["user_name"]
+    items = []
+    for r in rows:
+        wid = r.get("winner_id")
+        items.append({
+            "product_id": r.get("product_id"),
+            "product_name": r.get("product_name"),
+            "product_desc": r.get("product_desc"),
+            "product_cat_id": r.get("product_cat_id"),
+            "product_img": r.get("product_img"),
+            "start_price": r.get("start_price"),
+            "final_price": r.get("final_price"),
+            "winner_id": wid,
+            "winner_name": user_map.get(wid, "Unknown"),
+            "start_time": r.get("start_time"),
+            "end_time": r.get("end_time"),
+        })
+    return {"items": items}

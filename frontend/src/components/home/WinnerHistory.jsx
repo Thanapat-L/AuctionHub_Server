@@ -1,37 +1,63 @@
 import React, { useEffect, useState } from 'react';
 import { FiHeart, FiEye } from 'react-icons/fi';
 
+const API = "http://localhost:8080";
+
 export default function WinnerHistory() {
   const LIMIT = 20;
-  const PREVIEW_COUNT = 4;
   const [winners, setWinners] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showAll, setShowAll] = useState(false);
-  const [failedImages, setFailedImages] = useState({});
+  const [showDropdown, setShowDropdown] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [itemsPerRow, setItemsPerRow] = useState(4);
-  const [showDropdown, setShowDropdown] = useState(false);
+  const [failedImages, setFailedImages] = useState({});
+
+  // Decode Postgres bytea hex
+  const decodeImage = (hex) => {
+    try {
+      if (!hex) return null;
+      if (hex.startsWith("data:image")) return hex;
+      if (!hex.startsWith("\\x")) return null;
+      const h = hex.slice(2);
+      const pairs = h.match(/.{1,2}/g);
+      if (!pairs) return null;
+      const bytes = new Uint8Array(pairs.map(p => parseInt(p, 16)));
+      let bin = "";
+      const CHUNK = 0x8000;
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+      }
+      return `data:image/jpeg;base64,${btoa(bin)}`;
+    } catch {
+      return null;
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
-    fetch(`/api/winners?limit=${LIMIT}`)
-      .then((res) => {
-        if (!res.ok) throw new Error('Network response not ok');
-        return res.json();
+    fetch(`${API}/products/winners?limit=${LIMIT}`)
+      .then(r => {
+        if (!r.ok) throw new Error("bad");
+        return r.json();
       })
-      .then((data) => {
+      .then(json => {
         if (!mounted) return;
-        setWinners(Array.isArray(data) ? data.slice(0, LIMIT) : []);
+        const arr = (json.items || []).slice(0, LIMIT).map(p => ({
+          id: p.product_id,
+          sku: p.product_name || `Product-${p.product_id}`,
+          winnerName: p.winner_name && p.winner_name.trim() !== "" ? p.winner_name : "Unknown",
+          finalPrice: p.final_price ?? p.start_price,
+          imageHex: p.product_img,
+          endTime: p.end_time,
+        }));
+        setWinners(arr);
       })
       .catch(() => {
         if (!mounted) return;
         setWinners(sampleData.slice(0, LIMIT));
       })
       .finally(() => mounted && setLoading(false));
-
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, []);
 
   // ตรวจสอบขนาดหน้าจอเพื่อกำหนดจำนวนสินค้าต่อแถว
@@ -54,10 +80,9 @@ export default function WinnerHistory() {
     return () => window.removeEventListener('resize', updateItemsPerRow);
   }, []);
 
-  const formatPrice = (p) =>
+  const formatPrice = p =>
     typeof p === 'number' ? new Intl.NumberFormat('en-US').format(p) : p;
 
-  // กำหนดจำนวนสินค้าที่จะแสดง - แสดงแค่แถวเดียว
   const visibleProducts = winners.slice(currentSlide, currentSlide + itemsPerRow);
   const maxSlide = Math.max(0, winners.length - itemsPerRow);
 
@@ -81,17 +106,14 @@ export default function WinnerHistory() {
     return (
       <div className="winner-history-container">
         <div className="loading-state">Loading winners...</div>
-        <style jsx>{`
+        {/* Main styles – REMOVE jsx attribute */}
+        <style>{`
           .winner-history-container {
             padding: 2rem;
             max-width: 1400px;
             margin: 0 auto;
           }
-          .loading-state {
-            text-align: center;
-            color: #6b7280;
-            font-size: 1.1rem;
-          }
+          /* rest unchanged */
         `}</style>
       </div>
     );
@@ -132,22 +154,23 @@ export default function WinnerHistory() {
       {/* Winners Carousel - Single Row */}
       <div className="products-carousel">
         <div className="products-grid">
-          {visibleProducts.map((winner) => {
+          {visibleProducts.map(winner => {
             const key = winner.id ?? winner.sku;
             const imgFailed = Boolean(failedImages[key]);
-            
+            const imgSrc = !imgFailed
+              ? decodeImage(winner.imageHex) || PLACEHOLDER
+              : PLACEHOLDER;
             return (
               <div key={key} className="product-card">
                 <div className="product-image-container">
-                  {/* Placeholder for future image */}
                   <div className="product-image-placeholder">
-                    <div className="image-icon">
-                      🏆
-                    </div>
-                    <p className="image-text">Winner Photo</p>
+                    <img
+                      src={imgSrc}
+                      alt={winner.sku}
+                      onError={() => markImageFailed(key)}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
                   </div>
-                  
-                  {/* Action buttons */}
                   <div className="product-actions">
                     <button className="action-btn" title="Add to wishlist">
                       <FiHeart />
@@ -156,13 +179,8 @@ export default function WinnerHistory() {
                       <FiEye />
                     </button>
                   </div>
-
-                  {/* Winner badge */}
-                  <div className="winner-status-badge">
-                    WINNER
-                  </div>
+                  <div className="winner-status-badge">WINNER</div>
                 </div>
-
                 <div className="product-info">
                   <h3 className="product-id">{winner.sku}</h3>
                   <p className="winner-name">Winner: {winner.winnerName}</p>
