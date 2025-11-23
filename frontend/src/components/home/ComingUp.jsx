@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiHeart, FiEye, FiClock } from "react-icons/fi";
-
-const API = "http://localhost:8080";
+import { API_BASE_URL } from "../../config/api";
 
 function decodeImage(hex) {
   try {
@@ -47,7 +46,7 @@ export default function ComingUp() {
 
   async function loadUpcoming() {
     try {
-      const res = await fetch(`${API}/products/upcoming`);
+      const res = await fetch(`${API_BASE_URL}/products/upcoming`);
       const json = await res.json();
 
       console.log("✅ Upcoming items:", json.items);

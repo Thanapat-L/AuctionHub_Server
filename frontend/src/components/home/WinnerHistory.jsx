@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { FiHeart, FiEye } from 'react-icons/fi';
+import { API_BASE_URL } from "../../config/api";
 
 export default function WinnerHistory() {
   const LIMIT = 20;
@@ -13,26 +14,27 @@ export default function WinnerHistory() {
   const [showDropdown, setShowDropdown] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
-    fetch(`/api/winners?limit=${LIMIT}`)
-      .then((res) => {
-        if (!res.ok) throw new Error('Network response not ok');
-        return res.json();
-      })
-      .then((data) => {
-        if (!mounted) return;
-        setWinners(Array.isArray(data) ? data.slice(0, LIMIT) : []);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setWinners(sampleData.slice(0, LIMIT));
-      })
-      .finally(() => mounted && setLoading(false));
+  let mounted = true;
+  fetch(`${API_BASE_URL}/api/winners?limit=${LIMIT}`)
+    .then((res) => {
+      if (!res.ok) throw new Error('Network response not ok');
+      return res.json();
+    })
+    .then((data) => {
+      if (!mounted) return;
+      setWinners(Array.isArray(data) ? data.slice(0, LIMIT) : []);
+    })
+    .catch(() => {
+      if (!mounted) return;
+      setWinners(sampleData.slice(0, LIMIT));
+    })
+    .finally(() => mounted && setLoading(false));
 
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  return () => {
+    mounted = false;
+  };
+}, []);
+
 
   // ตรวจสอบขนาดหน้าจอเพื่อกำหนดจำนวนสินค้าต่อแถว
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { API_BASE_URL } from "../../config/api";
 
 export default function MyProfile() {
   const { user, updateUser } = useAuth();
@@ -47,7 +48,7 @@ export default function MyProfile() {
       if (!token) throw new Error('User not authenticated');
 
       // If your backend uses /api/users/:id instead, just change the path below.
-      const res = await fetch(`http://localhost:8080/api/buyer/${user.user_id}`, {
+      const res = await fetch(`${API_BASE_URL}/api/buyer/${user.user_id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

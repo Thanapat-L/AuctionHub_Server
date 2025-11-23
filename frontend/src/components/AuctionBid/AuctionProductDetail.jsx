@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { API_BASE_URL } from "../../config/api";
 
-const API_BASE = "http://localhost:8080";
+
 const MIN_INCREMENT = 500;
 
 // 🕒 Adjust your fixed virtual start here
@@ -51,7 +52,7 @@ export default function AuctionProductDetail() {
   useEffect(() => {
     async function loadHighest() {
       try {
-        const res = await fetch(`${API_BASE}/bids/${productId}/highest`);
+        const res = await fetch(`${API_BASE_URL}/bids/${productId}/highest`);
         const data = await res.json();
         const highest = data.highest_bid || productData.startPrice;
         setCurrentBid(highest);
@@ -109,7 +110,7 @@ export default function AuctionProductDetail() {
     }
 
     try {
-      const res = await fetch(`${API_BASE}/bids/`, {
+      const res = await fetch(`${API_BASE_URL}/bids/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { API_BASE_URL } from "../../config/api";
 
-const API = "http://localhost:8080";
 const MIN_INCREMENT = 500;
 const TEMP_USER_ID = "ce729402-fcac-4c62-868d-3d04800c5db7";
 
@@ -43,7 +43,7 @@ export default function Bidding() {
   // ============================================================
   async function loadProduct() {
     try {
-      const res = await fetch(`${API}/bids/product/${productId}`);
+      const res = await fetch(`${API_BASE_URL}/bids/product/${productId}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail);
 
@@ -72,7 +72,7 @@ export default function Bidding() {
 
     try {
       // GET HIGHEST BID
-      const highest = await fetch(`${API}/bids/product/${productId}/highest`);
+      const highest = await fetch(`${API_BASE_URL}/bids/product/${productId}/highest`);
       const highestData = await highest.json();
 
       let newHighest = parseFloat(highestData.highest_bid);
@@ -81,7 +81,7 @@ export default function Bidding() {
       setHighestBid(newHighest);
 
       // GET TOTAL BIDS
-      const all = await fetch(`${API}/bids/product/${productId}/bids`);
+      const all = await fetch(`${API_BASE_URL}/bids/product/${productId}/bids`);
       const allData = await all.json();
       setTotalBids(allData.total_bids || 0);
 
@@ -152,7 +152,7 @@ export default function Bidding() {
     }
 
     try {
-      const res = await fetch(`${API}/bids/create`, {
+      const res = await fetch(`${API_BASE_URLPI}/bids/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -180,7 +180,7 @@ export default function Bidding() {
     if (!auctionEnded) return;
 
     async function checkWinner() {
-      const res = await fetch(`${API}/bids/product/${productId}/highest`);
+      const res = await fetch(`${API_BASE_URL}/bids/product/${productId}/highest`);
       const data = await res.json();
 
       const winnerId = data?.data?.bidder_id;

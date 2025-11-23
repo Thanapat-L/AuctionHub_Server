@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { API_BASE_URL } from "../../config/api";
 
 export default function MyProfile() {
     const { user, updateUser } = useAuth();
@@ -56,7 +57,7 @@ export default function MyProfile() {
             });
 
 
-            const response = await fetch(`http://localhost:8080/api/users/${user.user_id}`, {
+            const response = await fetch(`${API_BASE_URL}/api/users/${user.user_id}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

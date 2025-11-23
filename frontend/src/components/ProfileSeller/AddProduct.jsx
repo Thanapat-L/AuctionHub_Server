@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { API_BASE_URL } from "../../config/api";
+
 
 // helpers
 const pad = (n) => String(n).padStart(2, '0');
@@ -40,7 +42,7 @@ export default function AddProduct() {
         let mounted = true;
         (async () => {
             try {
-                const res = await fetch('http://localhost:8080/api/seller/categories');
+                const res = await fetch(`${API_BASE_URL}/api/seller/categories`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Failed to fetch categories');
                 if (mounted) setCategories(data);
@@ -104,7 +106,7 @@ export default function AddProduct() {
 
         // check slot availability first
         try {
-            const checkUrl = `http://localhost:8080/api/seller/products/check-slot?start_time=${encodeURIComponent(toIsoWithTZFromDate(start))}`;
+            const checkUrl = `${API_BASE_URL}/api/seller/products/check-slot?start_time=${encodeURIComponent(toIsoWithTZFromDate(start))}`;
             const check = await fetch(checkUrl, { headers: { 'X-User-Id': user?.user_id ?? '' }});
             const okJson = await check.json().catch(() => ({}));
             if (!check.ok || okJson?.available === false) {
@@ -131,7 +133,7 @@ export default function AddProduct() {
 
             productData.images.forEach((img, idx) => idx < 5 && form.append(`product_img${idx + 1}`, img));
 
-            const res = await fetch('http://localhost:8080/api/seller/products', {
+            const res = await fetch(`${API_BASE_URL}/api/seller/products`, {
                 method: 'POST',
                 headers: { 'X-User-Id': user?.user_id ?? '' },
                 body: form

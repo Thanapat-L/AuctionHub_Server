@@ -1,6 +1,8 @@
 // frontend/src/components/ProfileBuyer/CompletedOrders.jsx
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
+import { API_BASE_URL } from "../../config/api";
+
 
 const PLACEHOLDER = "https://via.placeholder.com/200x200?text=No+Image";
 const STATUS = "completed";
@@ -50,7 +52,7 @@ export default function CompletedOrders() {
         setError(null);
 
         const res = await fetch(
-          `http://localhost:8080/api/buyer/orders?status=${STATUS}`,
+          `${API_BASE_URL}/api/buyer/orders?status=${STATUS}`,
           {
             headers: {
               "Content-Type": "application/json",
@@ -109,7 +111,7 @@ export default function CompletedOrders() {
       const id = order.productId;
 
       const res = await fetch(
-        `http://localhost:8080/api/buyer/orders/${encodeURIComponent(id)}/receive`,
+        `${API_BASE_URL}/api/buyer/orders/${encodeURIComponent(id)}/receive`,
         {
           method: "POST",
           headers: {
@@ -151,7 +153,7 @@ export default function CompletedOrders() {
       const id = order.productId;
 
       const res = await fetch(
-        `http://localhost:8080/api/buyer/orders/${encodeURIComponent(id)}/refund`,
+        `${API_BASE_URL}/api/buyer/orders/${encodeURIComponent(id)}/refund`,
         {
           method: "POST",
           headers: {

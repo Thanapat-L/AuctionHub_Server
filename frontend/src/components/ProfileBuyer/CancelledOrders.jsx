@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
+import { API_BASE_URL } from "../../config/api";
+
 
 const PLACEHOLDER = "https://via.placeholder.com/200x200?text=No+Image";
 
@@ -16,7 +18,7 @@ export default function CancelledOrders() {
     const load = async () => {
       try {
         const res = await fetch(
-          `http://localhost:8080/api/buyer/orders?status=cancelled`,
+          `${API_BASE_URL}/api/buyer/orders?status=cancelled`,
           {
             headers: {
               "Content-Type": "application/json",

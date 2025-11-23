@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API = "http://localhost:8080";
+import { API_BASE_URL } from "../../config/api";
 
 // ✅ Decode Postgres bytea hex → base64 image (browser-safe)
 function decodeImage(hex) {
@@ -38,7 +37,7 @@ export default function BiddingNow() {
   // 🕐 Fetch the currently bidding product
   async function loadNow() {
     try {
-      const res = await fetch(`${API}/products/bidding-now`);
+      const res = await fetch(`${API_BASE_URL}/products/bidding-now`);
       const data = await res.json();
       setItem(data.bidding_now || null);
     } catch (err) {
@@ -49,7 +48,7 @@ export default function BiddingNow() {
   // 🕒 Get server-side virtual second to sync countdown
   async function syncVirtualSecond() {
     try {
-      const res = await fetch(`${API}/products/time/virtual`);
+      const res = await fetch(`${API_BASE_URL}/products/time/virtual`);
       const data = await res.json();
       const sec = Number(data.seconds ?? 0);
       const remaining = (60 - (sec % 60)) % 60; // remaining seconds in this virtual minute
