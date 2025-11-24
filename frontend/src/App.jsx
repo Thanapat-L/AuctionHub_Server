@@ -45,7 +45,7 @@ export default function App() {
             <Route path="/signup" element={<SignUp />} />
             <Route path="/login" element={<Login />} />
             <Route path="/forgetpassword" element={<ForgetPassword />} />
-            <Route path="/resetpassword/:token" element={<ResetPassword />} />
+            <Route path="/resetpassword" element={<ResetPassword />} />
 
             {/* PROFILES */}
             <Route path="/profile/buyer" element={<ProfileBuyer />} />
