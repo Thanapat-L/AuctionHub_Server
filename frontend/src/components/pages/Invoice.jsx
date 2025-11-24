@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 export default function Invoice() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { invoiceId } = useParams(); // ← เพิ่ม useParams
+  const { invoiceId } = useParams();
   
   // รับข้อมูลจาก Payment.jsx
   const invoiceData = location.state?.invoiceData || {
@@ -31,12 +31,6 @@ export default function Invoice() {
   console.log('🧾 Invoice Component Loaded');
   console.log('Invoice ID from URL:', invoiceId);
   console.log('Invoice Data:', invoiceData);
-
-  const handleDownload = () => {
-    const fileName = `Invoice_${invoiceData.number}.pdf`;
-    alert(`Downloading ${fileName}... (PDF generation logic here)`);
-    // TODO: You can later add jsPDF to generate and download a real PDF
-  };
 
   const handleBackToHome = () => {
     navigate('/');
@@ -113,25 +107,18 @@ export default function Invoice() {
             </tbody>
           </table>
 
-          {/* Buttons */}
-          <div className="mt-8 flex gap-4 justify-end">
+          {/* Button */}
+          <div className="mt-8 flex justify-end">
             <button
               onClick={handleBackToHome}
               className="bg-gray-600 text-white px-6 py-3 rounded-md font-semibold hover:bg-gray-700 transition"
             >
               Back to Home
             </button>
-            <button
-              onClick={handleDownload}
-              className="bg-black text-white px-6 py-3 rounded-md font-semibold hover:bg-gray-800 transition"
-            >
-              Download Invoice
-            </button>
           </div>
         </div>
       </main>
 
-     
     </div>
   );
 }
