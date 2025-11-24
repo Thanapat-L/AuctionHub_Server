@@ -1,24 +1,22 @@
-// import { Buffer } from "buffer";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiClock } from "react-icons/fi";
 
 const API = "http://localhost:8080";
+const PLACEHOLDER = "https://via.placeholder.com/300x200?text=No+Image";
 
-// ----------------------------------------
-// SAFE BYTEA → IMAGE URL DECODER (NO BUFFER)
-// ----------------------------------------
+// ----------------------------------------------------
+// Decode Postgres bytea hex -> object URL (JPEG)
+// Supports prefixes: \x....  or  \\xffd8...
+// ----------------------------------------------------
 function decodeImage(hex) {
   try {
-    if (!hex || !hex.startsWith("\\x")) return null;
-
-    const clean = hex.slice(2); // remove \x
-    const byteArray = new Uint8Array(
-      clean.match(/.{1,2}/g).map((b) => parseInt(b, 16))
-    );
-    const blob = new Blob([byteArray], { type: "image/jpeg" });
-    return URL.createObjectURL(blob);
-
+    if (!hex) return null;
+    let h = hex;
+    if (h.startsWith("\\x")) h = h.slice(2);
+    else if (h.startsWith("\\xff")) h = h.slice(2); // drop leading escaped ff
+    if (!/^[0-9a-fA-F]+$/.test(h)) return null;
+    const bytes = new Uint8Array(h.match(/.{1,2}/g).map(b => parseInt(b, 16)));
+    return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
   } catch {
     return null;
   }
@@ -26,72 +24,65 @@ function decodeImage(hex) {
 
 export default function ComingUp() {
   const navigate = useNavigate();
-
-  const itemsRef = useRef([]);
-  const [currentCatId, setCurrentCatId] = useState(null);
   const [items, setItems] = useState([]);
-  const [liveProductId, setLiveProductId] = useState(null); // NEW
   const [countdown, setCountdown] = useState(0);
   const [slideIndex, setSlideIndex] = useState(0);
   const [itemsPerRow, setItemsPerRow] = useState(5);
   const [showAll, setShowAll] = useState(false);
+  const [selectedCat, setSelectedCat] = useState(null); // NEW
 
-  // ============================================================
-  // Convert server virtual time → seconds to next hour
-  // ============================================================
-  function computeSecondsToNextHour(vTime) {
-    if (!vTime) return 3600;
+  // ----------------------------------------------
+  // Initial load + hourly auto refresh
+  // ----------------------------------------------
+  useEffect(() => {
+    loadUpcoming(); // initial
+    const timer = setInterval(() => {
+      setCountdown(t => (t <= 1 ? (loadUpcoming(selectedCat), t) : t - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [selectedCat]);
 
-    const normalized = vTime.replace(" ", "T");
-    const vt = new Date(normalized);
-    if (isNaN(vt.getTime())) return 3600;
+  // Listen for external category changes
+  useEffect(() => {
+    const handler = (e) => {
+      // Normalize to number or null
+      const raw = e.detail?.productCatId;
+      const val = raw === null || raw === undefined || raw === "" ? null : Number(raw);
+      setSelectedCat(Number.isNaN(val) ? null : val);
+      setSlideIndex(0);
+    };
+    window.addEventListener("categoryFilterChange", handler);
+    return () => window.removeEventListener("categoryFilterChange", handler);
+  }, []);
 
-    const next = new Date(vt);
-    next.setHours(vt.getHours() + 1, 0, 0, 0);
-
-    return Math.max(0, Math.floor((next - vt) / 1000));
-  }
-
-  // ============================================================
-  // Load upcoming products
-  // ============================================================
-  async function loadUpcoming() {
+  async function loadUpcoming(catId = null) {
     try {
-      const res = await fetch(`${API}/products/upcoming`);
+      const url = `${API}/products/upcoming?limit=60${catId != null ? `&product_cat_id=${catId}` : ""}`;
+      const res = await fetch(url);
       const json = await res.json();
-
       setItems(json.items || []);
-
-      if (json.virtual_time) {
-        setCountdown(computeSecondsToNextHour(json.virtual_time));
-      }
+      if (json.virtual_time) setCountdown(secondsToNextHour(json.virtual_time));
+      setSlideIndex(0);
     } catch (e) {
-      console.error("Failed to load upcoming:", e);
+      console.error("Upcoming load failed", e);
     }
   }
 
-  // ============================================================
-  // Auto countdown + refresh every hour
-  // ============================================================
-  useEffect(() => {
-    loadUpcoming();
+  // ----------------------------------------------
+  // Compute seconds until next hour boundary
+  // ----------------------------------------------
+  function secondsToNextHour(vTime) {
+    if (!vTime) return 3600;
+    const vt = new Date(vTime.replace(" ", "T"));
+    if (isNaN(vt.getTime())) return 3600;
+    const next = new Date(vt);
+    next.setHours(vt.getHours() + 1, 0, 0, 0);
+    return Math.max(0, Math.floor((next - vt) / 1000));
+  }
 
-    const id = setInterval(() => {
-      setCountdown((t) => {
-        if (t <= 1) {
-          loadUpcoming();
-          return t;
-        }
-        return t - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(id);
-  }, []);
-
-  // ============================================================
-  // Responsive items per row
-  // ============================================================
+  // ----------------------------------------------
+  // Responsive columns
+  // ----------------------------------------------
   useEffect(() => {
     const update = () => {
       const w = window.innerWidth;
@@ -102,23 +93,26 @@ export default function ComingUp() {
       else setItemsPerRow(1);
     };
     update();
-
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  // ============================================================
-  // Sliding carousel
-  // ============================================================
-  const maxSlide = Math.max(0, items.length - itemsPerRow);
-  const visible = items.slice(slideIndex, slideIndex + itemsPerRow);
+  // Client-side filter (fallback even if backend didn't filter)
+  const filtered = selectedCat == null
+    ? items
+    : items.filter(p => Number(p.product_cat_id) === Number(selectedCat));
 
-  const prevSlide = () => setSlideIndex((i) => Math.max(0, i - 1));
-  const nextSlide = () => setSlideIndex((i) => Math.min(maxSlide, i + 1));
+  // ----------------------------------------------
+  // Carousel slicing
+  // ----------------------------------------------
+  const maxSlide = Math.max(0, filtered.length - itemsPerRow);
+  const visible = filtered.slice(slideIndex, slideIndex + itemsPerRow);
+  const prevSlide = () => setSlideIndex(i => Math.max(0, i - 1));
+  const nextSlide = () => setSlideIndex(i => Math.min(maxSlide, i + 1));
 
-  // ============================================================
-  // Format countdown HH:MM:SS
-  // ============================================================
+  // ----------------------------------------------
+  // Helpers
+  // ----------------------------------------------
   function formatCountdown(sec) {
     const h = String(Math.floor(sec / 3600)).padStart(2, "0");
     const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
@@ -126,163 +120,115 @@ export default function ComingUp() {
     return `${h}:${m}:${s}`;
   }
 
-  // ============================================================
-  // Navigate to product detail
-  // ============================================================
   function goDetail(item) {
     navigate(`/auction/${item.real_product_id}`, {
       state: { productData: item },
     });
   }
 
-  // ============================================================
+  // ----------------------------------------------
   // UI
-  // ============================================================
+  // ----------------------------------------------
   return (
-    <div className="px-8 py-12 max-w-[1400px] mx-auto">
-
-      {/* HEADER */}
-      <div className="flex justify-between items-center mb-8">
-        <div className="flex items-center gap-3">
-          <div className="px-3 py-1 bg-red-500 text-white text-sm font-semibold rounded">
-            Today's
-          </div>
-          <h2 className="text-3xl font-bold text-gray-900">
-            Upcoming Products{currentCatId != null && ` (Filtered)`}
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2 text-gray-600">
-          <FiClock className="text-lg" />
-          <span>
-            Next refresh in:{" "}
-            <span className="font-semibold">{formatCountdown(countdown)}</span>
-          </span>
-        </div>
+    <div className="px-8 pt-12 max-w-[1400px] mx-auto">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="px-3 py-1 bg-red-500 text-white text-sm font-semibold rounded">Today’s</div>
+        <h2 className="text-3xl font-bold text-gray-900">
+          Upcoming Products
+          {selectedCat != null && (
+            <span className="ml-3 text-base text-red-600 font-medium">(Filtered)</span>
+          )}
+        </h2>
       </div>
 
-      {/* CAROUSEL BUTTONS */}
-      <div className="flex items-center justify-between mb-4">
-        <button
-          className={`w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-600 hover:bg-red-500 hover:text-white transition ${
-            slideIndex === 0 ? "opacity-40 cursor-not-allowed" : ""
-          }`}
-          onClick={prevSlide}
-          disabled={slideIndex === 0}
-        >
+      <div className="flex items-center justify-between mb-4 text-sm text-gray-600">
+        <span>
+          Showing {filtered.length ? `${slideIndex + 1}-${Math.min(slideIndex + itemsPerRow, filtered.length)}` : "0-0"} of {filtered.length} upcoming
+        </span>
+        <span>Next refresh in: {formatCountdown(countdown)}</span>
+      </div>
+
+      <div className="flex items-center gap-2 mb-4">
+        <button onClick={prevSlide} disabled={slideIndex === 0}
+          className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold border
+          ${slideIndex === 0 ? "border-gray-200 text-gray-300" : "border-gray-300 hover:bg-red-500 hover:text-white"}`}>
           &lt;
         </button>
-
-        <button
-          className={`w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 text-gray-600 hover:bg-red-500 hover:text-white transition ${
-            slideIndex >= maxSlide ? "opacity-40 cursor-not-allowed" : ""
-          }`}
-          onClick={nextSlide}
-          disabled={slideIndex >= maxSlide}
-        >
+        <button onClick={nextSlide} disabled={slideIndex >= maxSlide}
+          className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold border
+          ${slideIndex >= maxSlide ? "border-gray-200 text-gray-300" : "border-gray-300 hover:bg-red-500 hover:text-white"}`}>
           &gt;
         </button>
+        {selectedCat != null && (
+          <button
+            onClick={() => setSelectedCat(null)}
+            className="ml-4 px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200"
+          >
+            Clear Filter
+          </button>
+        )}
       </div>
 
-      {/* PRODUCT CARDS */}
-      <div className="flex gap-6 overflow-x-auto pb-3">
-        {visible.map((item) => {
-          const imgURL = decodeImage(item.product_img);
-
+      <div className="flex gap-5 overflow-x-auto pb-4">
+        {visible.map(prod => {
+          const imgSrc = decodeImage(prod.product_img) || PLACEHOLDER;
           return (
-            <div
-              key={item.real_product_id}
-              className="bg-white min-w-[260px] max-w-[260px] rounded-xl shadow hover:shadow-xl cursor-pointer overflow-hidden transition relative group"
-              onClick={() => goDetail(item)}
-            >
-              <div className="h-48 w-full relative">
-                <img
-                  src={imgURL || `https://picsum.photos/seed/${item.real_product_id}/400`}
-                  alt={item.product_name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition"
-                />
-
-                <div className="absolute bottom-2 right-2 bg-red-500 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition">
-                  Click to view
-                </div>
+            <div key={prod.real_product_id} onClick={() => goDetail(prod)}
+              className="min-w-[240px] bg-white rounded-xl shadow hover:shadow-lg transition cursor-pointer overflow-hidden">
+              <div className="h-40 overflow-hidden">
+                <img src={imgSrc} alt={prod.product_name}
+                  className="w-full h-full object-cover hover:scale-105 transition" />
               </div>
-
-              <div className="p-4">
-                <p className="text-lg font-semibold text-gray-900 truncate">
-                  {item.product_name}
-                </p>
-                <p className="text-gray-600 text-sm mt-1">
-                  Starts at:{" "}
-                  <span className="font-semibold">{item.virtual_start}</span>
-                </p>
+              <div className="p-3">
+                <p className="font-semibold text-sm mb-1 line-clamp-1">{prod.product_name}</p>
+                <p className="text-xs text-gray-500">Starts at: {prod.virtual_start.slice(11, 16)}</p>
+                <p className="mt-1 text-red-600 text-sm font-bold">฿{Number(prod.start_price).toLocaleString()}</p>
               </div>
             </div>
           );
         })}
+        {!filtered.length && <div className="text-gray-500 text-sm">No upcoming products.</div>}
       </div>
 
-      {/* VIEW ALL BUTTON */}
-      <div className="flex justify-center mt-10">
-        <button
-          onClick={() => setShowAll(true)}
-          className="px-8 py-3 bg-red-500 text-white text-lg rounded-lg hover:bg-red-600 transition"
-        >
-          View All Upcoming ({items.length})
+      <div className="flex justify-center mt-6 mb-2">
+        <button onClick={() => setShowAll(true)}
+          className="bg-red-500 text-white px-10 py-4 rounded-lg font-semibold text-base hover:bg-red-600 transition">
+          View All Upcoming
+          <span className="block text-sm opacity-90 mt-1">({filtered.length} items)</span>
         </button>
       </div>
 
-      {/* FULL LIST OVERLAY */}
       {showAll && (
-        <div
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-8"
-          onClick={() => setShowAll(false)}
-        >
-          <div
-            className="bg-white rounded-xl max-w-6xl w-full max-h-[80vh] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-center p-6 border-b">
-              <h3 className="text-2xl font-bold">
-                All Upcoming Products ({items.length})
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-8 overflow-y-auto"
+             onClick={() => setShowAll(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-6xl p-6" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-bold">
+                All Upcoming ({filtered.length} items){selectedCat != null && " (Filtered)"}
               </h3>
-              <button
-                className="text-3xl font-bold text-gray-600 hover:text-red-500"
-                onClick={() => setShowAll(false)}
-              >
-                ×
-              </button>
+              <button onClick={() => setShowAll(false)} className="text-gray-500 hover:text-red-600 text-2xl">&times;</button>
             </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 p-6 overflow-y-auto max-h-[60vh]">
-              {items.map((item) => {
-                const imgURL = decodeImage(item.product_img);
-
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              {filtered.map(prod => {
+                const imgSrc = decodeImage(prod.product_img) || PLACEHOLDER;
                 return (
-                  <div
-                    key={item.real_product_id}
-                    onClick={() => {
-                      setShowAll(false);
-                      goDetail(item);
-                    }}
-                    className="bg-white border rounded-lg shadow hover:shadow-lg cursor-pointer overflow-hidden transition"
-                  >
-                    <img
-                      src={imgURL || `https://picsum.photos/seed/${item.real_product_id}/300`}
-                      className="w-full h-40 object-cover"
-                    />
+                  <div key={prod.real_product_id}
+                       onClick={() => { goDetail(prod); setShowAll(false); }}
+                       className="bg-white rounded-lg shadow hover:shadow-lg transition cursor-pointer overflow-hidden">
+                    <div className="h-32 overflow-hidden">
+                      <img src={imgSrc} alt={prod.product_name}
+                           className="w-full h-full object-cover hover:scale-105 transition" />
+                    </div>
                     <div className="p-3">
-                      <p className="font-semibold text-gray-900 truncate">
-                        {item.product_name}
-                      </p>
-                      <p className="text-sm text-red-500 mt-1">
-                        Starts: {item.virtual_start}
-                      </p>
+                      <p className="font-semibold text-xs mb-1 line-clamp-1">{prod.product_name}</p>
+                      <p className="text-[11px] text-gray-500">{prod.virtual_start.slice(11, 16)}</p>
+                      <p className="mt-1 text-red-600 text-xs font-bold">฿{Number(prod.start_price).toLocaleString()}</p>
                     </div>
                   </div>
                 );
               })}
+              {!filtered.length && <div className="text-gray-500 text-sm col-span-full">No upcoming products.</div>}
             </div>
-
           </div>
         </div>
       )}

@@ -13,59 +13,46 @@ const iconMap = {
 
 export default function Categories() {
   const [categories, setCategories] = useState([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState(null);
-  const [loadingCats, setLoadingCats] = useState(false);
+  const [active, setActive] = useState(null);
 
   useEffect(() => {
-    const loadCategories = async () => {
-      setLoadingCats(true);
-      try {
-        const res = await fetch(`${API}/products/categories`);
-        const json = await res.json();
-        setCategories(json.categories || []);
-      } catch (e) {
-        console.error("Failed to load categories", e);
-      } finally {
-        setLoadingCats(false);
-      }
-    };
-    loadCategories();
+    (async () => {
+      const res = await fetch(`${API}/products/categories`);
+      const json = await res.json();
+      setCategories(json.categories || []);
+    })();
   }, []);
 
-  const handleCategoryClick = (catId) => {
-    const newId = selectedCategoryId === catId ? null : catId;
-    setSelectedCategoryId(newId);
-    // Notify ComingUp.jsx
+  function select(catId) {
+    const next = catId === active ? null : catId;
+    setActive(next);
     window.dispatchEvent(
-      new CustomEvent("categoryFilterChange", { detail: { productCatId: newId } })
+      new CustomEvent("categoryFilterChange", { detail: { productCatId: next } })
     );
-  };
+  }
 
   return (
-    <section className="container mx-auto px-8 pt-12">
+    <div className="px-8 pt-12 max-w-[1400px] mx-auto">
       <h2 className="text-4xl font-bold mb-8">Browse By Category</h2>
-      <div className="flex gap-6 flex-wrap">
-        {loadingCats && <span>Loading...</span>}
-        {!loadingCats && categories.map(cat => {
-          const Icon = iconMap[cat.category_name.toLowerCase()] || FiMonitor;
-          const selected = selectedCategoryId === cat.category_id;
-            return (
-              <button
-                key={cat.category_id}
-                onClick={() => handleCategoryClick(cat.category_id)}
-                className={`flex flex-col items-center justify-center w-52 h-40 rounded-xl border transition ${
-                  selected ? "border-blue-600 shadow-lg" : "border-gray-300 hover:border-gray-500"
-                }`}
-              >
-                <Icon size={48} />
-                <span className="mt-4 font-medium">{cat.category_name}</span>
-                {selected && (
-                  <span className="text-xs mt-1 text-blue-600">Filter active</span>
-                )}
-              </button>
-            );
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6">
+        {categories.map(c => {
+          const Icon = iconMap[c.category_name] || iconMap.electronics;
+          const activeState = active === c.category_id;
+          return (
+            <button
+              key={c.category_id}
+              onClick={() => select(c.category_id)}
+              className={`group bg-white rounded-xl border transition-all h-56 flex flex-col items-center justify-center
+                ${activeState ? "border-red-500 shadow-lg" : "border-gray-200 hover:border-gray-300 hover:shadow"}`}
+            >
+              <Icon className={`text-5xl mb-6 ${activeState ? "text-red-500" : "text-black"}`} />
+              <span className={`text-base font-medium capitalize ${activeState ? "text-red-600" : "text-black"}`}>
+                {c.category_name}
+              </span>
+            </button>
+          );
         })}
       </div>
-    </section>
+    </div>
   );
 }
