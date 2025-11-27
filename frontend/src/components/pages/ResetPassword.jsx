@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../config/api";
+
 
 export default function ResetPassword() {
   const navigate = useNavigate();
@@ -35,7 +37,7 @@ export default function ResetPassword() {
         new_password: passwords.newPassword,
       };
 
-      const res = await fetch("http://localhost:8080/api/users/password/reset", {
+      const res = await fetch(`${API_BASE_URL}/api/users/password/reset`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(resetData),

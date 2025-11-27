@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API = "http://localhost:8080";
+import { API_BASE_URL } from "../../config/api";
 
 export default function BiddingNow() {
   const navigate = useNavigate();
@@ -17,7 +16,7 @@ export default function BiddingNow() {
   // ----------------------------------------------------
   async function loadNow() {
     try {
-      const res = await fetch(`${API}/products/bidding-now`);
+      const res = await fetch(`${API_BASE_URL}/products/bidding-now`);
       const data = await res.json();
 
       console.log("🔥 bidding-now =", data);
@@ -32,7 +31,7 @@ export default function BiddingNow() {
   // ----------------------------------------------------
   async function syncVirtualSecond() {
     try {
-      const res = await fetch(`${API}/products/time/virtual`);
+      const res = await fetch(`${API_BASE_URL}/products/time/virtual`);
       const data = await res.json();
 
       const sec = Number(data.seconds ?? 0);

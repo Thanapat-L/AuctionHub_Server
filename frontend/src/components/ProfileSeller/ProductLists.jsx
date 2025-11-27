@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
+import { API_BASE_URL } from "../../config/api";
 
 /* ---------- image helpers ---------- */
 // sniff MIME from magic numbers
@@ -117,7 +118,7 @@ export default function ProductLists() {
     useEffect(() => {
         (async () => {
             try {
-                const res = await fetch("http://localhost:8080/api/seller/categories");
+                const res = await fetch(`${API_BASE_URL}/api/seller/categories`);
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || "Failed to load categories");
                 setCategories(data);
@@ -138,7 +139,7 @@ export default function ProductLists() {
             if (searchTerm.trim()) params.set("search", searchTerm.trim());
             if (filter !== "all") params.set("status_id", filter);
 
-            const url = `http://localhost:8080/api/seller/products?${params.toString()}`;
+            const url = `${API_BASE_URL}/api/seller/products?${params.toString()}`;
             const res = await fetch(url, { headers: { "X-User-Id": user.user_id } });
             const data = await res.json();
             if (!res.ok) throw new Error(data.detail || "Failed to load products");

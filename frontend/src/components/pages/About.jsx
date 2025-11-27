@@ -1,18 +1,4 @@
-// // src/pages/About.jsx
-
-// function About() {
-//   return (
-//     <>
-//       <div className="min-h-screen bg-white">
-//         <h1>About</h1>
-//         <p>About This Website</p>
-//       </div>
-//     </>
-//   );
-// }
-
-// export default About; // ต้องมีบรรทัดนี้
-
+import { API_BASE_URL } from "../../config/api";
 import { useState } from "react";
 
 function AdminSQLConsole() {
@@ -27,7 +13,7 @@ function AdminSQLConsole() {
     setRows([]);
 
     try {
-      const res = await fetch("http://localhost:8080/query", {       // Call backend API to run SQL
+      const res = await fetch(`${API_BASE_URL}/query`, {       // Call backend API to run SQL
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { FiHeart, FiEye } from 'react-icons/fi';
+import { API_BASE_URL } from "../../config/api";
 
 const API = "http://localhost:8080";
 

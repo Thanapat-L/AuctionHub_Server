@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { API_BASE_URL } from "../../config/api";
 
 export default function MyCredential() {
   const { user } = useAuth();
@@ -70,7 +71,7 @@ export default function MyCredential() {
     }
 
     try {
-      const res = await fetch('http://localhost:8080/api/buyer/credential/password', {
+      const res = await fetch(`${API_BASE_URL}/api/buyer/credential/password`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -129,7 +130,7 @@ export default function MyCredential() {
       const form = new FormData();
       form.append('file', verifyFile);
 
-      const res = await fetch('http://localhost:8080/api/buyer/credential/verify-image', {
+      const res = await fetch(`${API_BASE_URL}/api/buyer/credential/verify-image`, {
         method: 'PUT',
         headers: {
           'X-User-Id': user?.user_id ?? ''
