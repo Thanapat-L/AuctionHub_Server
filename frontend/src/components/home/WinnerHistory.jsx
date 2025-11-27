@@ -35,29 +35,6 @@ export default function WinnerHistory() {
   };
 
   useEffect(() => {
-<<<<<<< HEAD
-  let mounted = true;
-  fetch(`${API_BASE_URL}/api/winners?limit=${LIMIT}`)
-    .then((res) => {
-      if (!res.ok) throw new Error('Network response not ok');
-      return res.json();
-    })
-    .then((data) => {
-      if (!mounted) return;
-      setWinners(Array.isArray(data) ? data.slice(0, LIMIT) : []);
-    })
-    .catch(() => {
-      if (!mounted) return;
-      setWinners(sampleData.slice(0, LIMIT));
-    })
-    .finally(() => mounted && setLoading(false));
-
-  return () => {
-    mounted = false;
-  };
-}, []);
-
-=======
     let mounted = true;
     fetch(`${API}/products/winners?limit=${LIMIT}`)
       .then(r => {
@@ -83,7 +60,6 @@ export default function WinnerHistory() {
       .finally(() => mounted && setLoading(false));
     return () => { mounted = false; };
   }, []);
->>>>>>> main
 
   // ตรวจสอบขนาดหน้าจอเพื่อกำหนดจำนวนสินค้าต่อแถว
   useEffect(() => {

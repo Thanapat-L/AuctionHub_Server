@@ -114,11 +114,7 @@ export default function AuctionProductDetail() {
     }
 
     try {
-<<<<<<< HEAD
-      const res = await fetch(`${API_BASE_URL}/bids/`, {
-=======
       const res = await fetch(`${API}/bids/create`, {
->>>>>>> main
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

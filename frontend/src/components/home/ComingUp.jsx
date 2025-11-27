@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-<<<<<<< HEAD
-import { FiHeart, FiEye, FiClock } from "react-icons/fi";
-import { API_BASE_URL } from "../../config/api";
-=======
 
 const API = "http://localhost:8080";
 const PLACEHOLDER = "https://via.placeholder.com/300x200?text=No+Image";
->>>>>>> main
 
 // ----------------------------------------------------
 // Decode Postgres bytea hex -> object URL (JPEG)
@@ -62,12 +57,8 @@ export default function ComingUp() {
 
   async function loadUpcoming(catId = null) {
     try {
-<<<<<<< HEAD
-      const res = await fetch(`${API_BASE_URL}/products/upcoming`);
-=======
       const url = `${API}/products/upcoming?limit=60${catId != null ? `&product_cat_id=${catId}` : ""}`;
       const res = await fetch(url);
->>>>>>> main
       const json = await res.json();
       setItems(json.items || []);
       if (json.virtual_time) setCountdown(secondsToNextHour(json.virtual_time));

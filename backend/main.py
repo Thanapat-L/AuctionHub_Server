@@ -3,13 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from app.Service.db_connection import run_sql
 from app.Service.ProfileAdmin import ProfileAdminService
-<<<<<<< HEAD
-from app.Controller.loginAccount.LoginAccountController import router as login_router
-=======
 from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
 from app.Controller.Home import WinnerHistoryController,CategoriesController,ExploreProductController, ComingUpController
 from app.Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
->>>>>>> main
 from app.Controller.CreateAccount.CreateAccountController import router as create_account_router
 
 # Seller side
@@ -63,15 +59,11 @@ def query(sql_request: SQLRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 app.include_router(ProfileAdminService.router)
-<<<<<<< HEAD
-app.include_router(login_router)
-=======
 app.include_router(WinnerHistoryController.router)
 app.include_router(CategoriesController.router)
 app.include_router(ExploreProductController.router)
 app.include_router(ComingUpController.router)
 app.include_router(login_router)  # ✅ เพิ่ม login endpoint
->>>>>>> main
 app.include_router(create_account_router)
 
 # Seller APIs
