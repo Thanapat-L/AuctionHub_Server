@@ -4,6 +4,8 @@ from pydantic import BaseModel
 from app.Service.db_connection import run_sql
 from app.Service.ProfileAdmin import ProfileAdminService
 from app.Controller.loginAccount.LoginAccountController import router as login_router  # ✅ เพิ่ม login router
+from app.Controller.Home import WinnerHistoryController,CategoriesController,ExploreProductController, ComingUpController
+from app.Service.ProfileAdmin import ProfileAdminService   # or user_service if renamed
 from app.Controller.CreateAccount.CreateAccountController import router as create_account_router
 from app.Controller.ProfileSeller.MycredentialController import router as mycred_router
 from app.Controller.ProfileSeller.AddproductController import router as product_router
@@ -16,6 +18,7 @@ from app.Controller.ProfileBuyer.BuyerCredController import router as buyer_cred
 from app.Controller.Passwordmanagement.ForgetPasswordController import router as forget_password_router
 from app.Controller.Passwordmanagement.ResetPasswordController import router as reset_password_router
 from app.Controller.Payment.PaymentController import router as payment_router
+
 
 app = FastAPI()
 
@@ -45,6 +48,10 @@ def query(sql_request: SQLRequest):
 
 # ✅ Register routers
 app.include_router(ProfileAdminService.router)
+app.include_router(WinnerHistoryController.router)
+app.include_router(CategoriesController.router)
+app.include_router(ExploreProductController.router)
+app.include_router(ComingUpController.router)
 app.include_router(login_router)  # ✅ เพิ่ม login endpoint
 app.include_router(create_account_router)
 app.include_router(mycred_router)
