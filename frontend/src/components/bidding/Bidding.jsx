@@ -191,9 +191,11 @@ export default function Bidding() {
       }
 
       if (winnerId === TEMP_USER_ID) {
-        Swal.fire("🎉 Congratulations!", "You won this auction!", "success").then(() => {
-          navigate("/payment/" + productId);
-        });
+        Swal.fire("🎉 Congratulations!", "You won this auction!", "success")
+          .then(() => {
+            // ส่งแค่ productId และ userId
+            navigate(`/payment/${productId}?userId=${TEMP_USER_ID}`);
+          });
       } else {
         Swal.fire("Auction ended", "You did not win this item.", "info");
       }

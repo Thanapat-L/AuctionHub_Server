@@ -4,6 +4,10 @@ import Swal from "sweetalert2";
 import { API_BASE_URL } from "../../config/api";
 
 
+<<<<<<< HEAD
+=======
+const API = "http://localhost:8080";
+>>>>>>> main
 const MIN_INCREMENT = 500;
 
 // 🕒 Adjust your fixed virtual start here
@@ -110,7 +114,11 @@ export default function AuctionProductDetail() {
     }
 
     try {
+<<<<<<< HEAD
       const res = await fetch(`${API_BASE_URL}/bids/`, {
+=======
+      const res = await fetch(`${API}/bids/create`, {
+>>>>>>> main
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

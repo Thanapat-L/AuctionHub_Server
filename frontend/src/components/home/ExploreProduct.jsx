@@ -116,7 +116,7 @@ export default function ExploreProduct() {
       <div className="header-section">
         <div className="header-left">
           <div className="explore-badge">Explore</div>
-          <h2 className="section-title">Our Product List</h2>
+          <h2 className="section-title">Now Bidding</h2>
         </div>
         
         <div className="navigation-arrows">
@@ -226,74 +226,6 @@ export default function ExploreProduct() {
             );
           })}
         </div>
-      </div>
-
-      {/* View All Button with Dropdown */}
-      <div className="view-all-container">
-        <button className="view-all-button" onClick={handleViewAllClick}>
-          View All Products ({products.length} items)
-        </button>
-        
-        {/* Dropdown showing all products */}
-        {showDropdown && (
-          <div className="dropdown-overlay" onClick={() => setShowDropdown(false)}>
-            <div className="dropdown-content" onClick={(e) => e.stopPropagation()}>
-              <div className="dropdown-header">
-                <h3>All Products ({products.length} items)</h3>
-                <button className="close-button" onClick={() => setShowDropdown(false)}>
-                  ×
-                </button>
-              </div>
-              
-              <div className="dropdown-products-grid">
-                {products.map((product) => {
-                  const isExpired = product.status === 'expired';
-                  const isSold = product.status === 'sold';
-                  const isClickable = product.status === 'active';
-                  
-                  return (
-                    <div 
-                      key={product.id} 
-                      className={`dropdown-product-card ${isExpired ? 'expired' : ''} ${isSold ? 'sold' : ''} ${isClickable ? 'clickable' : ''}`}
-                      onClick={() => {
-                        if (isClickable) {
-                          setShowDropdown(false);
-                          handleProductClick(product);
-                        }
-                      }}
-                      style={{ cursor: isClickable ? 'pointer' : 'not-allowed' }}
-                    >
-                      <div className="dropdown-product-image-container">
-                        {/* Placeholder for future image */}
-                        <div className="dropdown-product-image-placeholder">
-                          <div className="image-icon">📷</div>
-                        </div>
-                        
-                        {/* Status overlay */}
-                        {isSold && <div className="status-overlay sold">SOLD</div>}
-                        {isExpired && !isSold && <div className="status-overlay expired">EXPIRED</div>}
-                        
-                        {/* Category badge */}
-                        <div className="dropdown-category-badge">
-                          {product.category}
-                        </div>
-                      </div>
-
-                      <div className="dropdown-product-info">
-                        <h4 className="dropdown-product-id">{product.id}</h4>
-                        <p className="dropdown-product-name">{product.name}</p>
-                        <p className="dropdown-product-price">Start at: ${product.startPrice}</p>
-                        {isClickable && (
-                          <p className="dropdown-current-bid">Current: ${product.currentBid}</p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       <style jsx>{`

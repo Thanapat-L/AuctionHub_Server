@@ -1,7 +1,9 @@
+
+# backend/app/Controller/ProductController.py
+
 from fastapi import APIRouter
 from datetime import datetime, timedelta
-# from app.Service.supabase import supabase
-from app.Service.db_connection import get_supabase_client
+from app.Service.db_connection import supabase
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
@@ -21,6 +23,22 @@ def get_virtual_now() -> datetime:
     now = datetime.now()
     return VIRTUAL_START.replace(minute=now.minute, second=now.second, microsecond=0)
 
+# ======================================================
+# ✅ GET CATEGORIES ENDPOINT
+# ======================================================
+@router.get("/categories")
+def get_categories():
+    """
+    Return list of product categories.
+    """
+    res = (
+        supabase.table("category")
+        .select("category_id, category_name")
+        .order("category_id", desc=False)
+        .execute()
+    )
+    return {"categories": res.data or []}
+
 
 # ======================================================
 # ✅ UPCOMING PRODUCTS
@@ -30,22 +48,18 @@ def get_upcoming_products(limit: int = 60):
     """
     Return upcoming product list — mapped to fixed virtual time slots.
     """
-    supabase = get_supabase_client()
-
     res = (
         supabase.table("product")
         .select(
             "product_id, product_name, product_desc, product_img, "
-            "start_price, seller_id, start_time, end_time"
+            "start_price, seller_id, start_time, end_time, product_cat_id"
         )
         .order("start_time", desc=False)
         .limit(limit)
         .execute()
     )
-    
+
     products = res.data or []
-    
-    print("Fetched upcoming products:", len(products))
 
     virtual_items = []
     for i, prod in enumerate(products):
@@ -58,6 +72,7 @@ def get_upcoming_products(limit: int = 60):
             "product_img": prod.get("product_img"),
             "start_price": prod.get("start_price"),
             "seller_id": prod.get("seller_id"),
+            "product_cat_id": prod.get("product_cat_id"),
         })
 
     return {
@@ -77,8 +92,6 @@ def get_bidding_now():
     """
     virtual_now = get_virtual_now()
     next_minute = virtual_now + timedelta(minutes=1)
-
-    supabase = get_supabase_client()
 
     res = (
         supabase.table("product")
@@ -141,4 +154,133 @@ def get_next_refresh():
         "virtual_now": virtual_now.strftime("%Y-%m-%d %H:%M:%S"),
         "next_refresh_at": next_virtual.strftime("%Y-%m-%d %H:%M:%S"),
         "seconds_left": seconds_until_next_min
+    }
+
+# ======================================================
+# ✅ GET WINNER PRODUCTS
+# ======================================================
+# ...existing winners endpoint replace its body...
+@router.get("/winners")
+def list_winners(limit: int = 20):
+
+    # Fetch winner products (status_id = 4)
+    res = (
+        supabase.table("product")
+        .select("*")
+        .eq("status_id", 4)
+        .order("end_time", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    rows = res.data or []
+    product_ids = [r.get("product_id") for r in rows if r.get("product_id")]
+
+    # Map winner_id -> user_name
+    winner_ids = [r.get("winner_id") for r in rows if r.get("winner_id")]
+    user_map: dict[str, str] = {}
+    if winner_ids:
+        ures = (
+            supabase.table("users")
+            .select("user_id,user_name")
+            .in_("user_id", winner_ids)
+            .execute()
+        )
+        for u in (ures.data or []):
+            user_map[u["user_id"]] = u.get("user_name") or "Unknown"
+
+    # Fetch bids for these products and compute max bid_amount
+    max_bid_map: dict[str, float] = {}
+    if product_ids:
+        bres = (
+            supabase.table("bid")
+            .select("product_id,bid_amount")
+            .in_("product_id", product_ids)
+            .execute()
+        )
+        for b in (bres.data or []):
+            pid = b.get("product_id")
+            amt = b.get("bid_amount")
+            if pid is None or amt is None:
+                continue
+            cur = max_bid_map.get(pid)
+            if cur is None or amt > cur:
+                max_bid_map[pid] = amt
+
+    items = []
+    for r in rows:
+        pid = r.get("product_id")
+        wid = r.get("winner_id")
+        # Prefer stored final_price, else max bid, else start_price
+        stored_final = r.get("final_price")
+        computed_final = stored_final if stored_final not in (None, "") else max_bid_map.get(pid, r.get("start_price"))
+        items.append({
+            "product_id": pid,
+            "product_name": r.get("product_name"),
+            "product_desc": r.get("product_desc"),
+            "product_cat_id": r.get("product_cat_id"),
+            "product_img": r.get("product_img"),
+            "start_price": r.get("start_price"),
+            "final_price": computed_final,
+            "winner_id": wid,
+            "winner_name": user_map.get(wid, "Unknown"),
+            "start_time": r.get("start_time"),
+            "end_time": r.get("end_time"),
+        })
+    return {"items": items}
+
+# ======================================================
+# ✅ UPDATE PRODUCTS
+# ======================================================
+@router.put("/status/{product_id}")
+def update_status(product_id: str, target: int = 8):
+    """
+    Update product.status_id to target (default 8).
+    For upcoming->bidding use target=8.
+    Conditional so it only promotes if currently status_id=2.
+    """
+    allowed = {2,4,8}
+    if target not in allowed:
+        return {"updated": None, "message": "Invalid target status"}
+
+    # Fetch current status
+    current = (
+        supabase.table("product")
+        .select("product_id,status_id")
+        .eq("product_id", product_id)
+        .single()
+        .execute()
+    )
+    if getattr(current, "error", None) or not current.data:
+        return {"updated": None, "message": "Product not found"}
+
+    old_status = current.data["status_id"]
+
+    # Only promote 2 -> 8 for now
+    if old_status == 2 and target == 8:
+        updated = (
+            supabase.table("product")
+            .update({"status_id": 8})
+            .eq("product_id", product_id)
+            .eq("status_id", 2)  # guard against race
+            .execute()
+        )
+        if getattr(updated, "error", None) or not updated.data:
+            return {"updated": None, "message": "Promotion failed or already changed"}
+        row = updated.data[0]
+        return {
+            "updated": {
+                "product_id": row.get("product_id"),
+                "old_status_id": old_status,
+                "new_status_id": row.get("status_id"),
+            },
+            "message": "Promoted 2 -> 8"
+        }
+
+    return {
+        "updated": {
+            "product_id": product_id,
+            "old_status_id": old_status,
+            "new_status_id": old_status,
+        },
+        "message": "No change (not status 2 or target not 8)"
     }
