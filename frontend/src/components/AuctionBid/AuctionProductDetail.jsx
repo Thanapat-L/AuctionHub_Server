@@ -4,10 +4,7 @@ import Swal from "sweetalert2";
 import { API_BASE_URL } from "../../config/api";
 
 
-<<<<<<< HEAD
-=======
 const API = "http://localhost:8080";
->>>>>>> main
 const MIN_INCREMENT = 500;
 
 // 🕒 Adjust your fixed virtual start here
