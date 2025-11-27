@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { FiMonitor, FiWatch, FiCamera, FiMusic, FiCalendar } from 'react-icons/fi';
+import { API_BASE_URL } from "../../config/api";
 
-const API = "http://localhost:8080";
 
 const iconMap = {
   electronics: FiMonitor,
@@ -17,7 +17,7 @@ export default function Categories() {
 
   useEffect(() => {
     (async () => {
-      const res = await fetch(`${API}/products/categories`);
+      const res = await fetch(`${API_BASE_URL}/products/categories`);
       const json = await res.json();
       setCategories(json.categories || []);
     })();

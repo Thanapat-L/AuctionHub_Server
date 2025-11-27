@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { FiHeart, FiEye } from 'react-icons/fi';
 import { API_BASE_URL } from "../../config/api";
 
-const API = "http://localhost:8080";
 
 export default function WinnerHistory() {
   const LIMIT = 20;
@@ -36,7 +35,7 @@ export default function WinnerHistory() {
 
   useEffect(() => {
     let mounted = true;
-    fetch(`${API}/products/winners?limit=${LIMIT}`)
+    fetch(`${API_BASE_URL}/products/winners?limit=${LIMIT}`)
       .then(r => {
         if (!r.ok) throw new Error("bad");
         return r.json();
