@@ -23,6 +23,5 @@ services:
     depends_on:
       - backend
     environment:
-      - VITE_API_BASE_URL=http://auctionhub-backend:8000
-
+      - VITE_API_BASE_URL=https://auctionhub-backend-u4kg.onrender.com
 
