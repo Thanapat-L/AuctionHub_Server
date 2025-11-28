@@ -1,8 +1,8 @@
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
+import { API_BASE_URL } from "../../config/api";
 
-const API = "http://localhost:8080";
 
 const Payment = () => {
   const { productId } = useParams();
@@ -56,11 +56,11 @@ const Payment = () => {
 
   async function loadProduct() {
     try {
-      const res = await fetch(`${API}/bids/product/${productId}`);
+      const res = await fetch(`${API_BASE_URLPI}/bids/product/${productId}`);
       const data = await res.json();
       setProduct(data);
 
-      const bidRes = await fetch(`${API}/bids/product/${productId}/highest`);
+      const bidRes = await fetch(`${API_BASE_URLPI}/bids/product/${productId}/highest`);
       const bidData = await bidRes.json();
       setWinningBid(parseFloat(bidData.highest_bid || data.start_price));
 
@@ -146,7 +146,7 @@ const Payment = () => {
         address: address
       });
 
-      const res = await fetch(`${API}/payment/create`, {
+      const res = await fetch(`${API_BASE_URLPI}/payment/create`, {
         method: 'POST',
         body: formDataToSend
       });
